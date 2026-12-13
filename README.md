@@ -1,6 +1,6 @@
 # AgriSphere Integrated Enterprise System
 
-Open [AgriSphere on XAMPP](http://localhost/AgriSphere2/public/) with Apache running. The application uses the 26 templates in `resources/stitch`, the compiled Tailwind theme, locally hosted fonts and the JavaScript module in `public/assets`. No Node process is required at runtime.
+Open [AgriSphere on XAMPP](http://localhost/AgriSphere2/public/) with Apache running, or follow the [Vercel deployment guide](docs/vercel.md). The application uses the 27 templates in `resources/stitch`, the compiled Tailwind theme, locally hosted fonts and the JavaScript module in `public/assets`. No Node process is required at runtime.
 
 For first access, sign in with the administrator credentials. If using a temporary password, enter it again as the current password, select a new passphrase, sign in again and save the five recovery codes. Under Administration & Audit → Reference Data, create employee records before users register. Administrators can also provision users directly. Populate products, suppliers and customers before creating orders.
 

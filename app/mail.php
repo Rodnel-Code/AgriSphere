@@ -37,6 +37,7 @@ function sendMessage(string $to,string $subject,#[SensitiveParameter] string $bo
         $mail->isSMTP();
         $mail->CharSet='UTF-8';
         $mail->Timeout=12;
+        $sender=getenv('AIES_GMAIL_USER') ?: 'agrisphere0@gmail.com';
         if($local){
             $mail->Host='127.0.0.1';
             $mail->Port=18025;
@@ -46,10 +47,10 @@ function sendMessage(string $to,string $subject,#[SensitiveParameter] string $bo
             $mail->Port=587;
             $mail->SMTPSecure=PHPMailer::ENCRYPTION_STARTTLS;
             $mail->SMTPAuth=true;
-            $mail->Username='agrisphere0@gmail.com';
+            $mail->Username=$sender;
             $mail->Password=gmailPassword();
         }
-        $mail->setFrom('agrisphere0@gmail.com','AgriSphere Administration');
+        $mail->setFrom($sender,'AgriSphere Administration');
         $mail->addAddress($to);
         $mail->Subject=$subject;
         $mail->Body=$body;

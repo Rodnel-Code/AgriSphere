@@ -1,0 +1,17 @@
+name: Check AgriSphere container
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t agrisphere-check .
+      - run: docker run -d --name agrisphere -p 127.0.0.1:8080:80 agrisphere-check
+      - run: node tests/vercel-smoke.mjs
+      - if: failure()
+        run: docker logs agrisphere

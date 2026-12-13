@@ -61,7 +61,8 @@ try {
             else permit([
                 '04'=>'stock service overview','05'=>'service manage field overview',
                 '06'=>'manage hr field overview','07'=>'buy warehouse inspect overview',
-                '08'=>'inspect warehouse service overview','09'=>'maintain overview','10'=>'admin audit'
+                '08'=>'inspect warehouse service overview','09'=>'maintain overview','10'=>'admin audit',
+                '11'=>'inspect warehouse overview'
             ][$view]??'none');
         }
         $db->commit();
@@ -77,9 +78,16 @@ try {
 } catch(Throwable $e) {
     if(isset($db)&&$db->inTransaction()) $db->rollBack();
     $status=$e instanceof ApiError?$e->getCode():500;
+    if($e instanceof ApiError && $status===409) error_log('API conflict: '.$e->getMessage());
+    if($e instanceof ApiError && $status===409) error_log('API conflict: '.$e->getMessage());
     if($e instanceof MongoDB\Driver\Exception\Exception){
+        error_log('MongoDB request failure '.get_class($e).' '.$e->getCode().': '.$e->getMessage());
         $status=in_array($e->getCode(),[11000,112,121,251],true)?409:503;
-        if($e instanceof MongoDB\Driver\Exception\BulkWriteException && $e->getWriteResult()->getWriteErrors()) $status=409;
+        if($e instanceof MongoDB\Driver\Exception\BulkWriteException && $e->getWriteResult()->getWriteErrors()){
+            $status=409;
+            foreach($e->getWriteResult()->getWriteErrors() as $writeError)
+                error_log('MongoDB write error '.$writeError->getCode().': '.$writeError->getMessage());
+        }
     }
     if($status===500) error_log(get_class($e).' '.$e->getCode().' in '.basename($e->getFile()).':'.$e->getLine());
     http_response_code($status);

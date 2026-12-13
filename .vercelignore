@@ -1,0 +1,16 @@
+.git
+.vercel
+.env*
+*.log
+*.key
+*.uri
+*.password
+vendor
+storage
+tests
+docs
+node_modules
+bin/admin.php
+bin/migrate.php
+bin/seed-case-study.php
+bin/setup-gmail.ps1

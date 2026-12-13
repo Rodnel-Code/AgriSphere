@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!Caddyfile
+!composer.json
+!composer.lock
+!app/*.php
+!bin/scheduled.php
+!bin/check-runtime.php
+!deploy/cron.php
+!config/database.php
+!database/migrations/mongo.json
+!resources/home.html
+!resources/stitch/*.html
+!public/index.php
+!public/assets/**

@@ -18,11 +18,12 @@ function readResource(string $name,int $id): mixed {
     if($name==='dashboard') return dashboard();
     if($name==='repair_context'){
         permit('service manage field overview');
-        if(!one('tickets')) ensureRepairSeeded(uid());
+        if(getenv('AIES_DB')!=='aies_test' && getenv('AIES_SAMPLE_DATA')!=='0') ensureCaseStudySeeded(uid());
         $allBranches=can('overview')&&!isset($_GET['branch']);
-        $allTickets=many('tickets',$allBranches?[]:['branch_id'=>$b]);
-        $unresolved=0; $awaiting=0;
+        $allTickets=many('tickets',$allBranches?[]:['branch_id'=>$b],['projection'=>['id'=>1,'state'=>1,'branch_id'=>1]]);
+        $unresolved=0; $awaiting=0; $ticketBranch=[];
         foreach($allTickets as $tk){
+            $ticketBranch[$tk['id']]=$tk['branch_id'];
             if(in_array($tk['state'],['pending','ready','assigned','in_repair','awaiting_parts'],true)) $unresolved++;
             if($tk['state']==='awaiting_parts') $awaiting++;
         }
@@ -30,26 +31,35 @@ function readResource(string $name,int $id): mixed {
         $preventedAudits=count(many('audit_events',['action_code'=>'TECH_CONFLICT_PREVENTED'],['projection'=>['id'=>1]]));
         $conflicts=$flaggedConflicts+$preventedAudits;
         $overdue=count(many('assets',($allBranches?[]:['branch_id'=>$b])+['active'=>1,'next_due_on'=>['$lt'=>today()]],['projection'=>['id'=>1]]));
+        $branchMap=[];
+        foreach(many('branches') as $br) $branchMap[$br['id']]=$br['name'];
+        $empMap=[];
+        foreach(many('employees',['active'=>1]) as $em) $empMap[$em['id']]=$em;
+        $skillMap=[];
+        foreach(many('skills') as $sk) $skillMap[$sk['id']]=$sk['name'];
+        $techSkills=[];
+        foreach(many('technician_skills') as $ts){
+            if(isset($skillMap[$ts['skill_id']])) $techSkills[$ts['technician_id']][]=$skillMap[$ts['skill_id']];
+        }
         $techs=[];
         foreach(many('technicians',['active'=>1]) as $k){
-            $emp=one('employees',['id'=>$k['employee_id'],'active'=>1]);
+            $emp=$empMap[$k['employee_id']]??null;
             if(!$emp) continue;
-            $skills=[];
-            foreach(many('technician_skills',['technician_id'=>$k['id']]) as $ts){
-                $sk=one('skills',['id'=>$ts['skill_id']]);
-                if($sk) $skills[]=$sk['name'];
-            }
             $techs[]=$k+['full_name'=>$emp['full_name'],'branch_id'=>$emp['branch_id'],
-                'branch_name'=>must('branches',$emp['branch_id'])['name'],'skills'=>$skills];
+                'branch_name'=>$branchMap[$emp['branch_id']]??'—','skills'=>$techSkills[$k['id']]??[]];
         }
         $leaves=many('leave_periods',['state'=>'approved']);
         $visits=[];
         foreach(many('visits',['state'=>['$in'=>['assigned','started']]]) as $vis){
-            $tk=one('tickets',['id'=>$vis['ticket_id']]);
-            if(!$tk) continue;
+            $tBranch=$ticketBranch[$vis['ticket_id']]??null;
+            if($tBranch===null){
+                $tk=one('tickets',['id'=>$vis['ticket_id']],['projection'=>['branch_id'=>1]]);
+                $tBranch=$tk['branch_id']??null;
+            }
+            if($tBranch===null) continue;
             $visits[]=$vis+[
-                'branch_id'=>$tk['branch_id'],
-                'branch_name'=>must('branches',$tk['branch_id'])['name'],
+                'branch_id'=>$tBranch,
+                'branch_name'=>$branchMap[$tBranch]??'—',
                 'scheduled_date'=>$vis['scheduled_date']??substr($vis['starts_at'],0,10)
             ];
         }
@@ -60,11 +70,13 @@ function readResource(string $name,int $id): mixed {
             'all_visits'=>$visits,
         ];
     }
-    if(can('audit')&&!in_array($name,['branches','notifications','audit_events'],true)) throw new ApiError('Summary access only',403);
+    if(can('audit')&&!in_array($name,['branches','notifications','audit_events','roles','permissions','role_permissions'],true)) throw new ApiError('Summary access only',403);
     if($name==='suggest') return suggest($id);
     $access=[
         'branches'=>'*',
         'roles'=>'admin',
+        'permissions'=>'admin',
+        'role_permissions'=>'admin',
         'branch_grants'=>'admin',
         'employees'=>'admin hr manage',
         'users'=>'admin',
@@ -105,15 +117,29 @@ function readResource(string $name,int $id): mixed {
     ];
     check(isset($access[$name]),'Unknown resource',404);
     if($access[$name]!=='*') permit($access[$name]);
+    $allBranches=can('overview')&&!isset($_GET['branch']);
     $filter=$id?['id'=>$id]:[];
-    if(in_array($name,['sales_orders','purchase_requests','purchase_orders','stock_policies','receipts','complaints','tickets','assets'],true)
-        ||($name==='employees'&&!can('admin'))) $filter['branch_id']=$b;
+    if(!$allBranches && (in_array($name,['sales_orders','purchase_requests','purchase_orders','stock_policies','receipts','complaints','tickets','assets'],true)
+        ||($name==='employees'&&!can('admin')))) $filter['branch_id']=$b;
     if($name==='notifications') $filter['user_id']=uid();
-    if($name==='transfers') $filter['$or']=[['source_id'=>$b],['destination_id'=>$b]];
+    if($name==='transfers'&&!$allBranches) $filter['$or']=[['source_id'=>$b],['destination_id'=>$b]];
     if(!$id&&isset($_GET['state'])&&is_string($_GET['state'])) $filter['state']=$_GET['state'];
     $offset=$id?0:max(0,(int)($_GET['offset']??0));
     $out=[];
-    $records=$name==='stock'?stockRows($b,null,null,$id?:null):many($name,$filter,['sort'=>['id'=>-1]]);
+    $dbPaged=!$id && in_array($name,['sales_orders','purchase_requests','purchase_orders','receipts','complaints','assets','transfers','audit_events'],true);
+    $queryOpts=['sort'=>['id'=>-1]]+($dbPaged?['skip'=>$offset,'limit'=>100]:[]);
+    if($dbPaged) $offset=0;
+    $records=$name==='stock'?stockRows($allBranches?null:$b,null,null,$id?:null):many($name,$filter,$queryOpts);
+    $visitByTicket=[]; $techEmp=[]; $empName=[]; $custName=[]; $branchName=[];
+    if($name==='tickets'){
+        foreach(many('visits',['state'=>['$ne'=>'cancelled']],['sort'=>['id'=>-1]]) as $vis){
+            $visitByTicket[$vis['ticket_id']]??=$vis;
+        }
+        foreach(many('technicians') as $tk) $techEmp[$tk['id']]=$tk['employee_id'];
+        foreach(many('employees') as $em) $empName[$em['id']]=$em['full_name'];
+        foreach(many('customers') as $cu) $custName[$cu['id']]=$cu['name'];
+        foreach(many('branches') as $br) $branchName[$br['id']]=$br['name'];
+    }
     foreach($records as $x){
         $scope=$b;
         switch($name){
@@ -168,14 +194,11 @@ function readResource(string $name,int $id): mixed {
                 if(!$tech||!one('visits',['ticket_id'=>$x['id'],'technician_id'=>$tech['id'],'state'=>['$ne'=>'cancelled']])) continue 2;
             }
             if(can('overview')&&!isset($_GET['branch'])) $scope=$b;
-            $x['customer']=must('customers',$x['customer_id'])['name'];
-            $x['branch']=must('branches',$x['branch_id'])['name'];
-            $visit=one('visits',['ticket_id'=>$x['id'],'state'=>['$ne'=>'cancelled']],['sort'=>['id'=>-1]]);
+            $x['customer']=$custName[$x['customer_id']]??must('customers',$x['customer_id'])['name'];
+            $x['branch']=$branchName[$x['branch_id']]??must('branches',$x['branch_id'])['name'];
+            $visit=$visitByTicket[$x['id']]??null;
             $techId=$x['assigned_technician_id']??($visit['technician_id']??null);
-            if($techId){
-                $tkTech=one('technicians',['id'=>$techId]);
-                $x['assigned_tech_name']=$tkTech?must('employees',$tkTech['employee_id'])['full_name']:null;
-            } else $x['assigned_tech_name']=null;
+            $x['assigned_tech_name']=$techId?($empName[$techEmp[$techId]??0]??null):null;
             $x['msu_unit']=$x['msu_unit']??($visit['msu_unit']??null);
             $x['scheduled_date']=$x['scheduled_date']??($visit['scheduled_date']??($visit?substr($visit['starts_at'],0,10):null));
             break;
@@ -198,7 +221,7 @@ function readResource(string $name,int $id): mixed {
             $asset=must('assets',$x['asset_id']);
             $scope=$asset['branch_id'];$x['asset']=$asset['code'];break;
         }
-        if($scope!==$b) continue;
+        if(!$allBranches && $scope!==$b) continue;
         if($id) return $x;
         if($offset>0){$offset--;continue;}
         $out[]=$x;
@@ -209,11 +232,18 @@ function readResource(string $name,int $id): mixed {
 }
 function dashboard(): array {
     global $user;
+    $seeded=(bool)one('audit_events',['action_code'=>'SAMPLE_DATA_SEEDED'],['projection'=>['id'=>1]]);
+    if(getenv('AIES_DB')!=='aies_test' && getenv('AIES_SAMPLE_DATA')!=='0' && !$seeded){
+        ensureCaseStudySeeded(uid());
+        $seeded=true;
+    }
     $b=branch(); $day=today();
     $scope=can('overview')&&!isset($_GET['branch'])?[]:['branch_id'=>$b];
-    $data=['unread'=>count(many('notifications',['user_id'=>uid(),'read_at'=>null]))];
+    $data=['unread'=>count(many('notifications',['user_id'=>uid(),'read_at'=>null],['projection'=>['id'=>1]]))];
+    $data['has_sample_data']=$seeded;
+    $data['roles_count']=count(many('roles',[],['projection'=>['id'=>1]]));
     if(can('sales warehouse manage overview')) $data['orders']=count(many('sales_orders',$scope+['state'=>['$nin'=>['cancelled','delivered']]]));
-    if(can('warehouse overview')) $data['transfers']=count(many('transfers',($scope?['destination_id'=>$b]:[])+['state'=>['$ne'=>'received']]));
+    if(can('warehouse overview')) $data['transfers']=count(many('transfers',($scope?['destination_id'=>$b]:[])+['state'=>['$in'=>['in_transit','dispatched']]]));
     $stock=[];$near=[];
     if(can('stock inspect overview')){
         foreach(stockRows($scope?$b:null) as $s){
@@ -237,13 +267,15 @@ function dashboard(): array {
         foreach(many('stock_policies',$scope) as $p) if(($stock[$p['branch_id'].'-'.$p['product_id']]['available']??0)<=$p['reorder_point']) $data['shortages']++;
     }
     if(can('service overview')){
-        $data['repairs']=count(many('tickets',$scope+['state'=>['$ne'=>'closed']]));
+        $data['tickets_total']=count(many('tickets',$scope));
+        $data['repairs']=count(many('tickets',$scope+['state'=>['$nin'=>['completed','closed']]]));
         $data['complaints']=count(many('complaints',$scope+['state'=>'open']));
         $data['recent_sales']=count(many('sales_orders',$scope+['created_at'=>['$gte'=>gmdate('Y-m-d H:i:s',time()-2592000)]]));
     }
     if(can('manage overview')){
         $data['exceptions']=count(many('tickets',$scope+['state'=>'pending']));
         $data['unassigned']=count(many('tickets',$scope+['state'=>'ready']));
+        $data['conflicts']=count(many('visits',['conflict_flagged'=>1,'state'=>['$in'=>['assigned','started']]]));
     }
     if(can('maintain overview')){
         $data['overdue']=count(many('assets',$scope+['active'=>1,'next_due_on'=>['$lt'=>$day]]));

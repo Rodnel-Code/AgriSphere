@@ -1,4 +1,10 @@
 /.env
+.env.*
+!.env.example
+/.vercel/
+*.uri
+*.key
+*.password
 /storage/
 /vendor/
 *.log

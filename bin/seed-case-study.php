@@ -12,6 +12,14 @@ if ($dbName === 'agrisphere' || !str_contains(strtolower($dbName), 'test')) {
 }
 
 $db = connect();
+if (one('audit_events', ['action_code' => 'SAMPLE_DATA_SEEDED'], ['projection' => ['id' => 1]])) {
+    fwrite(STDOUT, "Sample company records are already seeded; no changes made.\n");
+    exit(0);
+}
+if (one('audit_events', ['action_code' => 'SAMPLE_DATA_SEEDED'], ['projection' => ['id' => 1]])) {
+    fwrite(STDOUT, "Sample company records are already seeded; no changes made.\n");
+    exit(0);
+}
 
 // 1. Backup existing test database before resetting
 $backupDir = dirname(__DIR__, 3) . '/private/AgriSphere2/backups';
@@ -62,6 +70,7 @@ foreach (array_merge(['_counters'], $schemaCols) as $col) {
     $db->command(['createIndexes' => $col, 'indexes' => $indexes]);
 }
 
+$zone = 'Asia/Manila';
 $today = today();
 $relDate = static fn(int $days): string => gmdate('Y-m-d', strtotime($today . " {$days} days"));
 $relTime = static fn(int $days, string $hhmmss = '08:00:00'): string => $relDate($days) . ' ' . $hhmmss;
@@ -98,17 +107,18 @@ $allLocations = array_merge($provBranches, $warehouses);
 // 165 fictional personnel across the 6 Negros Island locations
 $firstNames = ['Mateo', 'Clara', 'Rafael', 'Elena', 'Diego', 'Sofia', 'Andres', 'Lucia', 'Gabriel', 'Isabel', 'Tomas', 'Carmen', 'Marco', 'Teresa', 'Lucas'];
 $lastNames = ['Reyes', 'Mendoza', 'Villanueva', 'Torres', 'Castro', 'Navarro', 'Ramos', 'Bautista', 'Salazar', 'Aquino', 'Morales'];
-$employees = [];
+$empRows = [];
 for ($i = 1; $i <= 165; $i++) {
     $fullName = $firstNames[($i - 1) % count($firstNames)] . ' ' . $lastNames[(int)(($i - 1) / count($firstNames)) % count($lastNames)];
     $branchId = $allLocations[($i - 1) % count($allLocations)];
-    $employees[] = add('employees', [
+    $empRows[] = [
         'employee_no' => sprintf('EMP-%04d', $i),
         'full_name' => $fullName,
         'branch_id' => $branchId,
         'active' => 1,
-    ]);
+    ];
 }
+$employees = addMany('employees', $empRows);
 
 $adminEmail = getenv('AIES_ADMIN_EMAIL') ?: 'admin@example.test';
 $adminPass = getenv('AIES_ADMIN_PASSWORD') ?: 'AgriSphere-Test-Admin-2026!';
@@ -228,8 +238,9 @@ foreach ($productSpecs as [$sku, $name, $cat, $unit, $exp, $ser, $war]) {
 }
 
 // 6 Mobile Service Units (not overdue) + 18 Overdue Equipment Maintenance Activities
+$msuRows = [];
 for ($i = 1; $i <= 6; $i++) {
-    add('assets', [
+    $msuRows[] = [
         'code' => sprintf('MSU-%02d', $i),
         'name' => sprintf('Mobile Service Unit %02d', $i),
         'branch_id' => $provBranches[($i - 1) % count($provBranches)],
@@ -238,26 +249,36 @@ for ($i = 1; $i <= 6; $i++) {
         'last_service_on' => $relDate(-45),
         'next_due_on' => $relDate(45),
         'active' => 1,
-    ]);
+    ];
 }
+addMany('assets', $msuRows);
+
+$ovrRows = []; $ovrDues = [];
 for ($i = 1; $i <= 18; $i++) {
-    $aid = add('assets', [
+    $due = $relDate(-($i + 1));
+    $ovrRows[] = [
         'code' => sprintf('EQP-MAINT-%02d', $i),
         'name' => sprintf('Branch Service Equipment %02d', $i),
         'branch_id' => $provBranches[($i - 1) % count($provBranches)],
         'asset_type' => 'equipment',
         'interval_days' => 90,
         'last_service_on' => $relDate(-110),
-        'next_due_on' => $relDate(-($i + 1)),
+        'next_due_on' => $due,
         'active' => 1,
-    ]);
-    add('work_orders', [
-        'code' => sprintf('WO-SEED-%03d', $i),
-        'asset_id' => $aid,
-        'due_on' => $relDate(-($i + 1)),
-        'state' => 'open',
-    ]);
+    ];
+    $ovrDues[] = $due;
 }
+$ovrIds = addMany('assets', $ovrRows);
+$woRows = [];
+foreach ($ovrIds as $idx => $aid) {
+    $woRows[] = [
+        'code' => sprintf('WO-SEED-%03d', $idx + 1),
+        'asset_id' => $aid,
+        'due_on' => $ovrDues[$idx],
+        'state' => 'open',
+    ];
+}
+addMany('work_orders', $woRows);
 
 $db->commit();
 
@@ -278,34 +299,41 @@ $poLineId = add('purchase_lines', [
     'qty' => '5000.000',
 ]);
 
-$batchIds = [];
+$batchRows = []; $batchBranches = [];
 // 29 product batches nearing expiration (expiry within 5..28 days from today)
 for ($i = 1; $i <= 29; $i++) {
-    $prodId = $productIds[4 + ($i % 4)]; // fertilizers & seeds
-    $branchId = $provBranches[($i - 1) % count($provBranches)];
-    $bid = add('batches', [
+    $batchRows[] = [
         'batch_no' => sprintf('EXP-BCH-%03d', $i),
-        'product_id' => $prodId,
+        'product_id' => $productIds[4 + ($i % 4)],
         'supplier_id' => $supplierIds[1 + ($i % 2)],
         'expiry_on' => $relDate(3 + ($i % 25)),
-    ]);
-    $batchIds[] = $bid;
-    $rid = add('receipts', [
-        'code' => sprintf('RCV-EXP-%03d', $i),
+    ];
+    $batchBranches[] = $provBranches[($i - 1) % count($provBranches)];
+}
+$batchIds = addMany('batches', $batchRows);
+$receiptRows = [];
+foreach ($batchIds as $idx => $bid) {
+    $receiptRows[] = [
+        'code' => sprintf('RCV-EXP-%03d', $idx + 1),
         'po_line_id' => $poLineId,
         'batch_id' => $bid,
-        'branch_id' => $branchId,
+        'branch_id' => $batchBranches[$idx],
         'qty' => '25.000',
         'received_by' => $adminId,
         'quality_state' => 'approved',
-    ]);
-    add('stock_balances', [
+    ];
+}
+$receiptIds = addMany('receipts', $receiptRows);
+$balRows = [];
+foreach ($receiptIds as $idx => $rid) {
+    $balRows[] = [
         'receipt_id' => $rid,
-        'branch_id' => $branchId,
+        'branch_id' => $batchBranches[$idx],
         'on_hand' => '25.000',
         'reserved' => '0.000',
-    ]);
+    ];
 }
+addMany('stock_balances', $balRows);
 
 // Non-expiring stock for transfers & spare parts
 $partsBatchId = add('batches', [
@@ -331,8 +359,9 @@ add('stock_balances', [
 ]);
 
 // 35 branch inventory transfers awaiting confirmation
+$transferRows = [];
 for ($i = 1; $i <= 35; $i++) {
-    add('transfers', [
+    $transferRows[] = [
         'code' => sprintf('TRF-SEED-%03d', $i),
         'source_id' => $warehouses[$i % 2],
         'destination_id' => $provBranches[($i - 1) % count($provBranches)],
@@ -343,26 +372,30 @@ for ($i = 1; $i <= 35; $i++) {
         'requested_by' => $adminId,
         'dispatched_by' => $adminId,
         'dispatched_at' => $relTime(-1, '09:00:00'),
-    ]);
+    ];
 }
+addMany('transfers', $transferRows);
 
 // 42 urgent procurement requests
+$prRows = [];
 for ($i = 1; $i <= 42; $i++) {
-    add('purchase_requests', [
+    $prRows[] = [
         'code' => sprintf('PR-URG-%03d', $i),
         'branch_id' => $provBranches[($i - 1) % count($provBranches)],
         'product_id' => $productIds[$i % count($productIds)],
         'reason' => 'Peak planting season urgent stock replenishment',
         'qty' => '20.000',
         'state' => 'open',
-    ]);
+    ];
 }
+addMany('purchase_requests', $prRows);
 
 // 780 monthly customer orders (last 30 days), of which 96 are pending fulfillment
+$orderRows = [];
 for ($i = 1; $i <= 780; $i++) {
     $pending = $i <= 96;
     $daysAgo = -($i % 28);
-    add('sales_orders', [
+    $orderRows[] = [
         'code' => sprintf('SO-PEAK-%04d', $i),
         'customer_id' => $customerIds[($i - 1) % count($customerIds)],
         'branch_id' => $provBranches[($i - 1) % count($provBranches)],
@@ -370,8 +403,9 @@ for ($i = 1; $i <= 780; $i++) {
         'state' => $pending ? 'reserved' : 'delivered',
         'created_by' => $adminId,
         'created_at' => $relTime($daysAgo, '10:00:00'),
-    ]);
+    ];
 }
+addMany('sales_orders', $orderRows);
 
 $db->commit();
 
@@ -379,26 +413,28 @@ $db->commit();
 $db->beginTransaction();
 
 // Create 15 approved leaves for the next 7 days so 21 existing visits can be flagged as conflicting
+$leaveRows = [];
 for ($i = 0; $i < 15; $i++) {
-    add('leave_periods', [
+    $leaveRows[] = [
         'technician_id' => $techIds[$i],
         'starts_at' => $relTime(1, '00:00:00'),
         'ends_at' => $relTime(3, '23:59:59'),
         'state' => 'approved',
         'recorded_by' => $adminId,
-    ]);
+    ];
 }
+addMany('leave_periods', $leaveRows);
 
 $unresolvedStates = ['pending', 'ready', 'assigned', 'in_repair', 'awaiting_parts'];
 $models = ['Kubota L4018 Tractor', 'Yanmar YH850 Combine Harvester', 'Solar Drip Irrigation Kit 500m', 'Centrifugal Water Pump 3HP'];
 $cats = ['Tractor', 'Harvester', 'Irrigation', 'Irrigation'];
 
-$ticketIds = [];
+$ticketRows = [];
 for ($i = 1; $i <= 124; $i++) {
     $unresolved = $i <= 47;
     $state = $unresolved ? $unresolvedStates[($i - 1) % count($unresolvedStates)] : 'closed';
     $mIdx = ($i - 1) % count($models);
-    $tid = add('tickets', [
+    $ticketRows[] = [
         'code' => sprintf('REP-SEED-%03d', $i),
         'branch_id' => $provBranches[($i - 1) % count($provBranches)],
         'customer_id' => $customerIds[($i - 1) % count($customerIds)],
@@ -415,15 +451,16 @@ for ($i = 1; $i <= 124; $i++) {
         'completed_at' => $state === 'closed' ? $relTime(-2, '15:00:00') : null,
         'closed_by' => $state === 'closed' ? $adminId : null,
         'closed_at' => $state === 'closed' ? $relTime(-1, '16:00:00') : null,
-    ]);
-    $ticketIds[] = $tid;
+    ];
 }
+$ticketIds = addMany('tickets', $ticketRows);
 
 // 21 conflicting field technician schedules flagged for resolution
+$visitRows = [];
 for ($i = 1; $i <= 21; $i++) {
     $techId = $techIds[($i - 1) % count($techIds)];
     $conflictDate = $relDate(1 + ($i % 2)); // overlaps approved HR leave_periods above
-    add('visits', [
+    $visitRows[] = [
         'code' => sprintf('VIS-CNF-%03d', $i),
         'ticket_id' => $ticketIds[$i - 1],
         'technician_id' => $techId,
@@ -436,12 +473,14 @@ for ($i = 1; $i <= 21; $i++) {
         'assigned_by' => $adminId,
         'conflict_flagged' => 1,
         'conflict_reason' => 'Overlaps approved HR leave or concurrent branch visit on ' . $conflictDate,
-    ]);
+    ];
 }
+addMany('visits', $visitRows);
 
 // 32 open product quality complaints
+$cmpRows = [];
 for ($i = 1; $i <= 32; $i++) {
-    add('complaints', [
+    $cmpRows[] = [
         'code' => sprintf('CMP-SEED-%03d', $i),
         'ticket_id' => $ticketIds[$i - 1],
         'customer_id' => $customerIds[($i - 1) % count($customerIds)],
@@ -450,8 +489,21 @@ for ($i = 1; $i <= 32; $i++) {
         'issue' => 'Field quality complaint #' . $i . ' regarding batch performance',
         'state' => 'open',
         'opened_by' => $adminId,
-    ]);
+    ];
 }
+addMany('complaints', $cmpRows);
+
+add('audit_events', [
+    'actor_id' => $adminId,
+    'actor_label' => 'admin',
+    'role_label' => 'admin',
+    'branch_id' => $provBranches[0],
+    'action_code' => 'SAMPLE_DATA_SEEDED',
+    'screen' => 'SCR-03',
+    'entity_type' => 'seed',
+    'record_key' => 'case-study-v1',
+    'outcome' => 'success',
+]);
 
 $db->commit();
 

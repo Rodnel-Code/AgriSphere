@@ -238,6 +238,7 @@ function serviceAction(string $action,int $id): array {
         break;
     case 'seed_repairs':
         permit('service manage');
+        check(getenv('AIES_SAMPLE_DATA')!=='0','Sample data is disabled',403);
         ensureRepairSeeded($u);
         break;
     case 'complaint':
@@ -280,18 +281,32 @@ function serviceAction(string $action,int $id): array {
     return ['id'=>$id];
 }
 function ensureRepairSeeded(int $u): void {
-    if(one('tickets')) return;
+    ensureCaseStudySeeded($u);
+}
+function ensureCaseStudySeeded(int $u): void {
+    if(one('audit_events',['action_code'=>'SAMPLE_DATA_SEEDED'],['projection'=>['id'=>1]])) return;
+    $today=today();
+    $relDate=static fn(int $d): string => gmdate('Y-m-d',strtotime($today." {$d} days"));
+    $relTime=static fn(int $d,string $t='08:00:00'): string => $relDate($d).' '.$t;
+
     $negros=[
         ['code'=>'BCD','name'=>'Bacolod Main','timezone_name'=>'Asia/Manila'],
         ['code'=>'SGY','name'=>'Sagay Northern','timezone_name'=>'Asia/Manila'],
         ['code'=>'KBK','name'=>'Kabankalan Southern','timezone_name'=>'Asia/Manila'],
         ['code'=>'BGO','name'=>'Bago Central','timezone_name'=>'Asia/Manila'],
     ];
-    $branchIds=[];
-    foreach($negros as $nb){
-        $existing=one('branches',['code'=>$nb['code']]);
-        $branchIds[]=$existing?$existing['id']:add('branches',$nb+['active'=>1]);
-    }
+    $branchSpecs=array_merge($negros,[
+        ['code'=>'CW-N','name'=>'Negros North Central Warehouse','timezone_name'=>'Asia/Manila'],
+        ['code'=>'CW-S','name'=>'Negros South Central Warehouse','timezone_name'=>'Asia/Manila'],
+    ]);
+    $branchRows=many('branches',['code'=>['$in'=>array_column($branchSpecs,'code')]]);
+    $branchByCode=array_column($branchRows,null,'code');$branchInsert=[];
+    foreach($branchSpecs as $spec) if(!isset($branchByCode[$spec['code']])) $branchInsert[]=$spec+['active'=>1];
+    $newBranchIds=addMany('branches',$branchInsert);
+    foreach($branchInsert as $i=>$row) $branchByCode[$row['code']]=['id'=>$newBranchIds[$i]];
+    $branchIds=array_map(fn($b)=>$branchByCode[$b['code']]['id'],$negros);
+    $warehouses=array_map(fn($b)=>$branchByCode[$b['code']]['id'],array_slice($branchSpecs,4));
+
     $customerSpecs=[
         ['NEG-FRM-01','Mang Kanor Rice Farm'],
         ['NEG-FRM-02','Silay Smallholders Farm'],
@@ -304,84 +319,318 @@ function ensureRepairSeeded(int $u): void {
         ['NEG-LGU-01','Municipality of Murcia Agriculture Office'],
         ['NEG-LGU-02','City of Bago LGU Agri-Extension'],
     ];
-    $customerIds=[];
-    foreach($customerSpecs as [$code,$name]){
-        $c=one('customers',['code'=>$code]);
-        $customerIds[]=$c?$c['id']:add('customers',['code'=>$code,'name'=>$name,'email'=>strtolower($code).'@example.test','active'=>1]);
-    }
-    $techIds=array_column(many('technicians',['active'=>1]),'id');
+    $existingCustomers=many('customers',['code'=>['$in'=>array_column($customerSpecs,0)]]);
+    $customerByCode=array_column($existingCustomers,null,'code');$newCustomers=[];
+    foreach($customerSpecs as [$code,$name]) if(!isset($customerByCode[$code])) $newCustomers[]=['code'=>$code,'name'=>$name,'email'=>strtolower($code).'@example.test','active'=>1];
+    $newCustomerIds=addMany('customers',$newCustomers);
+    foreach($newCustomers as $i=>$row) $customerByCode[$row['code']]=['id'=>$newCustomerIds[$i]];
+    $customerIds=array_map(fn($c)=>$customerByCode[$c[0]]['id'],$customerSpecs);
+
+    $supplierSpecs=[
+        ['SUP-NEG-01','Visayas Agro-Machinery Corp.'],
+        ['SUP-NEG-02','Negros Crop Nutrition Supply'],
+        ['SUP-NEG-03','Philippine Hybrid Seeds Co.'],
+    ];
+    $existingSuppliers=many('suppliers',['code'=>['$in'=>array_column($supplierSpecs,0)]]);
+    $supplierByCode=array_column($existingSuppliers,null,'code');$newSuppliers=[];
+    foreach($supplierSpecs as [$code,$name]) if(!isset($supplierByCode[$code])) $newSuppliers[]=['code'=>$code,'name'=>$name,'email'=>strtolower($code).'@example.test','active'=>1];
+    $newSupplierIds=addMany('suppliers',$newSuppliers);
+    foreach($newSuppliers as $i=>$row) $supplierByCode[$row['code']]=['id'=>$newSupplierIds[$i]];
+    $supplierIds=array_map(fn($s)=>$supplierByCode[$s[0]]['id'],$supplierSpecs);
+
+    $productSpecs=[
+        ['MCH-KUB-4018','Kubota L4018 Tractor','machinery','unit',0,1,24],
+        ['MCH-YAN-850','Yanmar YH850 Combine Harvester','machinery','unit',0,1,24],
+        ['IRR-DRP-500','Solar Drip Irrigation Kit 500m','irrigation','set',0,1,12],
+        ['FRT-UREA-50','Granular Urea 46-0-0 (50kg)','fertilizer','bag',1,0,0],
+        ['FRT-NPK-14','Complete Fertilizer 14-14-14 (50kg)','fertilizer','bag',1,0,0],
+        ['SED-RICE-20','Hybrid Rice Seed NSIC Rc222 (20kg)','seeds','sack',1,0,0],
+        ['SED-CORN-18','Yellow Hybrid Corn Seed (18kg)','seeds','sack',1,0,0],
+        ['PRT-HYD-01','Hydraulic Filter Kit','parts','kit',0,0,6],
+    ];
+    $existingProducts=many('products',['sku'=>['$in'=>array_column($productSpecs,0)]]);
+    $productBySku=array_column($existingProducts,null,'sku');$newProducts=[];
+    foreach($productSpecs as [$sku,$name,$cat,$unit,$exp,$ser,$war]) if(!isset($productBySku[$sku])) $newProducts[]=['sku'=>$sku,'name'=>$name,'category'=>$cat,'unit'=>$unit,'expiry_tracked'=>$exp,'serialized'=>$ser,'warranty_months'=>$war,'active'=>1];
+    $newProductIds=addMany('products',$newProducts);
+    foreach($newProducts as $i=>$row) $productBySku[$row['sku']]=['id'=>$newProductIds[$i]];
+    $productIds=array_map(fn($p)=>$productBySku[$p[0]]['id'],$productSpecs);
+
     $techNames=['Mateo Reyes','Clara Mendoza','Rafael Villanueva','Elena Torres','Diego Castro','Sofia Navarro','Andres Ramos','Lucia Bautista','Gabriel Salazar','Isabel Aquino','Tomas Morales','Carmen Cruz','Marco Diaz','Teresa Lim','Lucas Tan'];
-    for($i=count($techIds);$i<15;$i++){
-        $empNo=sprintf('EMP-NEG-%03d',$i+1);
-        $emp=one('employees',['employee_no'=>$empNo]);
-        $empId=$emp?$emp['id']:add('employees',['employee_no'=>$empNo,'full_name'=>$techNames[$i],'branch_id'=>$branchIds[$i%4],'active'=>1]);
-        $techIds[]=add('technicians',['employee_id'=>$empId,'active'=>1]);
+    $empNos=array_map(fn($i)=>sprintf('EMP-NEG-%03d',$i+1),range(0,14));
+    $employeeByNo=array_column(many('employees',['employee_no'=>['$in'=>$empNos]]),null,'employee_no');
+    $employeeRows=[];
+    foreach($empNos as $i=>$empNo) if(!isset($employeeByNo[$empNo])) $employeeRows[]=['employee_no'=>$empNo,'full_name'=>$techNames[$i],'branch_id'=>$branchIds[$i%4],'active'=>1];
+    $newEmployeeIds=addMany('employees',$employeeRows);
+    foreach($employeeRows as $i=>$row) $employeeByNo[$row['employee_no']]=['id'=>$newEmployeeIds[$i]];
+    $employeeIds=array_map(fn($no)=>$employeeByNo[$no]['id'],$empNos);
+    $technicianRows=many('technicians',['employee_id'=>['$in'=>$employeeIds]]);
+    $techByEmployee=array_column($technicianRows,null,'employee_id');$newTechnicians=[];$newTechEmployees=[];
+    foreach($employeeIds as $employeeId){
+        if(isset($techByEmployee[$employeeId])){
+            if(!$techByEmployee[$employeeId]['active']) change('technicians',$techByEmployee[$employeeId]['id'],['active'=>1]);
+        } else {$newTechnicians[]=['employee_id'=>$employeeId,'active'=>1];$newTechEmployees[]=$employeeId;}
     }
-    $today=today();
-    $day1=gmdate('Y-m-d',strtotime($today.' +1 days'));
-    $day2=gmdate('Y-m-d',strtotime($today.' +2 days'));
+    $newTechIds=addMany('technicians',$newTechnicians);
+    foreach($newTechEmployees as $i=>$employeeId) $techByEmployee[$employeeId]=['id'=>$newTechIds[$i]];
+    $techIds=array_map(fn($employeeId)=>$techByEmployee[$employeeId]['id'],$employeeIds);
+
+    $day1=$relDate(1); $day2=$relDate(2);
+    $leaveRows=[];
     for($i=0;$i<15;$i++){
         $tid=$techIds[$i];
         if(!one('leave_periods',['technician_id'=>$tid,'state'=>'approved'])){
-            add('leave_periods',['technician_id'=>$tid,'starts_at'=>$day1.' 00:00:00','ends_at'=>$day2.' 23:59:59','state'=>'approved','recorded_by'=>$u]);
+            $leaveRows[]=['technician_id'=>$tid,'starts_at'=>$day1.' 00:00:00','ends_at'=>$day2.' 23:59:59','state'=>'approved','recorded_by'=>$u];
         }
     }
-    $models=['Kubota L4018 Tractor','Yanmar YH850 Combine Harvester','Solar Drip Irrigation Kit 500m','Massey Ferguson MF240','Honda GX390 Rice Thresher'];
-    $cats=['Tractor','Harvester','Irrigation','Tractor','Thresher'];
-    $issues=[
-        'Hydraulic PTO pressure drop during cane furrow plowing',
-        'Thresher drum belt slip and bearing vibration',
-        'Solar pump controller fault and pressure loss',
-        'Scheduled 250-hour engine oil & fuel filter service',
-        'Recoil starter assembly jammed during harvest prep',
-    ];
-    $unresolvedStates=['pending','ready','assigned','in_repair','awaiting_parts'];
-    $ticketIds=[];
-    for($i=1;$i<=124;$i++){
-        $unresolved=$i<=47;
-        $state=$unresolved?$unresolvedStates[($i-1)%count($unresolvedStates)]:'completed';
-        $mIdx=($i-1)%count($models);
-        $techId=$techIds[($i-1)%count($techIds)];
-        $warranty=$i%5===0?'unverified':($i%2===0?'expired':'valid');
-        $coverage=$warranty==='valid'?'warranty':($warranty==='expired'?'non_warranty':'pending');
-        $tid=add('tickets',[
-            'code'=>codeFor('REP'),
-            'branch_id'=>$branchIds[($i-1)%4],
-            'customer_id'=>$customerIds[($i-1)%count($customerIds)],
-            'serial_no'=>sprintf('NEG-%s-%04d',strtoupper(substr($cats[$mIdx],0,3)),$i),
-            'equipment_model'=>$models[$mIdx],
-            'equipment_category'=>$cats[$mIdx],
-            'service_type'=>$i%3===0?'Preventive Maintenance':($warranty==='valid'?'Warranty Repair':'Out-of-Warranty Repair'),
-            'urgent'=>$i<=20?1:0,
-            'problem'=>$issues[$mIdx],
-            'warranty_result'=>$warranty,
-            'coverage'=>$coverage,
-            'assigned_technician_id'=>$techId,
-            'msu_unit'=>sprintf('MSU-%02d',1+(($i-1)%6)),
-            'scheduled_date'=>$unresolved?$day1:$today,
-            'state'=>$state,
-            'opened_by'=>$u,
-            'completed_at'=>$state==='completed'?now():null,
-        ]);
-        $ticketIds[]=$tid;
+    addMany('leave_periods',$leaveRows);
+
+    // 7. Asset Maintenance: 18 overdue activities
+    if(!one('assets',['next_due_on'=>['$lt'=>$today],'active'=>1])){
+        for($i=1;$i<=6;$i++){
+            if(!one('assets',['code'=>sprintf('MSU-%02d',$i)])){
+                add('assets',['code'=>sprintf('MSU-%02d',$i),'name'=>sprintf('Mobile Service Unit %02d',$i),'branch_id'=>$branchIds[($i-1)%4],'asset_type'=>'vehicle','interval_days'=>90,'last_service_on'=>$relDate(-45),'next_due_on'=>$relDate(45),'active'=>1]);
+            }
+        }
+        $assetRows=[]; $assetDues=[];
+        for($i=1;$i<=18;$i++){
+            $code=sprintf('EQP-OVR-%02d',$i);
+            if(one('assets',['code'=>$code])) continue;
+            $due=$relDate(-($i+1));
+            $assetRows[]=['code'=>$code,'name'=>sprintf('Branch Service Equipment %02d',$i),'branch_id'=>$branchIds[($i-1)%4],'asset_type'=>'equipment','interval_days'=>90,'last_service_on'=>$relDate(-110),'next_due_on'=>$due,'active'=>1];
+            $assetDues[]=$due;
+        }
+        $createdAssetIds=addMany('assets',$assetRows);
+        $woRows=[];
+        foreach($createdAssetIds as $idx=>$aid){
+            $woRows[]=['code'=>sprintf('WO-SMP-%03d',$idx+1),'asset_id'=>$aid,'due_on'=>$assetDues[$idx],'state'=>'open'];
+        }
+        addMany('work_orders',$woRows);
     }
-    for($i=1;$i<=21;$i++){
-        $techId=$techIds[($i-1)%count($techIds)];
-        $cDate=$i%2===0?$day2:$day1;
-        add('visits',[
-            'code'=>codeFor('VIS'),
-            'ticket_id'=>$ticketIds[$i-1],
-            'technician_id'=>$techId,
-            'vehicle_id'=>null,
-            'msu_unit'=>sprintf('MSU-%02d',1+(($i-1)%6)),
-            'scheduled_date'=>$cDate,
-            'starts_at'=>$cDate.' 08:00:00',
-            'ends_at'=>$cDate.' 12:00:00',
-            'state'=>'assigned',
-            'assigned_by'=>$u,
-            'conflict_flagged'=>1,
-            'conflict_reason'=>'Overlaps approved HR leave on '.$cDate,
-        ]);
+
+    // 6. Batch & Expiry: 29 batches nearing expiration + stock for transfers
+    $batchIds=array_column(many('batches'),'id');
+    if(!$batchIds){
+        $po=one('purchase_orders',['code'=>'PO-SMP-001']);
+        $poId=$po?$po['id']:add('purchase_orders',['code'=>'PO-SMP-001','supplier_id'=>$supplierIds[1],'branch_id'=>$warehouses[0],'expected_on'=>$relDate(-5),'state'=>'received','created_by'=>$u]);
+        $pl=one('purchase_lines',['po_id'=>$poId]);
+        $poLineId=$pl?$pl['id']:add('purchase_lines',['po_id'=>$poId,'product_id'=>$productIds[3],'qty'=>'5000.000']);
+        $batchRows=[]; $receiptMeta=[];
+        for($i=1;$i<=29;$i++){
+            $batchRows[]=['batch_no'=>sprintf('EXP-SMP-%03d',$i),'product_id'=>$productIds[3+($i%4)],'supplier_id'=>$supplierIds[1+($i%2)],'expiry_on'=>$relDate(3+($i%25))];
+            $receiptMeta[]=$branchIds[($i-1)%4];
+        }
+        $batchIds=addMany('batches',$batchRows);
+        $receiptRows=[];
+        foreach($batchIds as $idx=>$bid){
+            $receiptRows[]=['code'=>sprintf('RCV-SMP-%03d',$idx+1),'po_line_id'=>$poLineId,'batch_id'=>$bid,'branch_id'=>$receiptMeta[$idx],'qty'=>'25.000','received_by'=>$u,'quality_state'=>'approved'];
+        }
+        $receiptIds=addMany('receipts',$receiptRows);
+        $balRows=[];
+        foreach($receiptIds as $idx=>$rid){
+            $balRows[]=['receipt_id'=>$rid,'branch_id'=>$receiptMeta[$idx],'on_hand'=>'25.000','reserved'=>'0.000'];
+        }
+        addMany('stock_balances',$balRows);
     }
-    audit('SEED_REPAIRS',124);
+    $opsBatch=one('batches',['batch_no'=>'OPS-SMP-001']);
+    if(!$opsBatch){
+        $po=one('purchase_orders',['code'=>'PO-SMP-001']);
+        $poId=$po?$po['id']:add('purchase_orders',['code'=>'PO-SMP-001','supplier_id'=>$supplierIds[1],'branch_id'=>$warehouses[0],'expected_on'=>$relDate(-5),'state'=>'received','created_by'=>$u]);
+        $pl=one('purchase_lines',['po_id'=>$poId,'product_id'=>$productIds[7]]);
+        $poLineId=$pl?$pl['id']:add('purchase_lines',['po_id'=>$poId,'product_id'=>$productIds[7],'qty'=>'10000.000']);
+        $batchId=add('batches',['batch_no'=>'OPS-SMP-001','product_id'=>$productIds[7],'supplier_id'=>$supplierIds[0],'expiry_on'=>null]);
+        $receipts=[];
+        foreach(array_merge($branchIds,$warehouses) as $idx=>$branchId)
+            $receipts[]=['code'=>sprintf('RCV-OPS-%02d',$idx+1),'po_line_id'=>$poLineId,'batch_id'=>$batchId,'branch_id'=>$branchId,'qty'=>'1000.000','received_by'=>$u,'quality_state'=>'approved'];
+        $receiptIds=addMany('receipts',$receipts);
+        $balances=[];
+        foreach($receiptIds as $idx=>$rid) $balances[]=['receipt_id'=>$rid,'branch_id'=>array_merge($branchIds,$warehouses)[$idx],'on_hand'=>'1000.000','reserved'=>'0.000'];
+        addMany('stock_balances',$balances);
+        $opsBatch=['id'=>$batchId,'product_id'=>$productIds[7]];
+    }
+    $opsBalances=[];
+    foreach(array_merge($branchIds,$warehouses) as $branchId){
+        $receipt=one('receipts',['batch_id'=>$opsBatch['id'],'branch_id'=>$branchId]);
+        if($receipt) $opsBalances[$branchId]=one('stock_balances',['receipt_id'=>$receipt['id'],'branch_id'=>$branchId]);
+    }
+    if(!one('receipts',['code'=>'RCV-QH-SMP-001'])){
+        $heldBatchIds=addMany('batches',array_map(fn($i)=>[
+            'batch_no'=>sprintf('QH-SMP-%03d',$i),'product_id'=>$productIds[7],
+            'supplier_id'=>$supplierIds[0],'expiry_on'=>null
+        ],range(1,4)));
+        $heldReceipts=[];
+        foreach($heldBatchIds as $i=>$batchId) $heldReceipts[]=[
+            'code'=>sprintf('RCV-QH-SMP-%03d',$i+1),'po_line_id'=>$poLineId??one('purchase_lines',['product_id'=>$productIds[7]])['id'],
+            'batch_id'=>$batchId,'branch_id'=>$branchIds[$i%count($branchIds)],'qty'=>'1.000',
+            'received_by'=>$u,'quality_state'=>'hold'
+        ];
+        $heldReceiptIds=addMany('receipts',$heldReceipts);$heldBalances=[];
+        foreach($heldReceiptIds as $i=>$receiptId) $heldBalances[]=[
+            'receipt_id'=>$receiptId,'branch_id'=>$branchIds[$i%count($branchIds)],'on_hand'=>'0.000','reserved'=>'0.000'
+        ];
+        addMany('stock_balances',$heldBalances);
+    }
+    if(!one('receipts',['code'=>'RCV-QH-SMP-001'])){
+        $heldBatchIds=addMany('batches',array_map(fn($i)=>[
+            'batch_no'=>sprintf('QH-SMP-%03d',$i),'product_id'=>$productIds[7],
+            'supplier_id'=>$supplierIds[0],'expiry_on'=>null
+        ],range(1,4)));
+        $heldReceipts=[];
+        foreach($heldBatchIds as $i=>$batchId) $heldReceipts[]=[
+            'code'=>sprintf('RCV-QH-SMP-%03d',$i+1),'po_line_id'=>$poLineId??one('purchase_lines',['product_id'=>$productIds[7]])['id'],
+            'batch_id'=>$batchId,'branch_id'=>$branchIds[$i%count($branchIds)],'qty'=>'1.000',
+            'received_by'=>$u,'quality_state'=>'hold'
+        ];
+        $heldReceiptIds=addMany('receipts',$heldReceipts);$heldBalances=[];
+        foreach($heldReceiptIds as $i=>$receiptId) $heldBalances[]=[
+            'receipt_id'=>$receiptId,'branch_id'=>$branchIds[$i%count($branchIds)],'on_hand'=>'0.000','reserved'=>'0.000'
+        ];
+        addMany('stock_balances',$heldBalances);
+    }
+
+    // 1. Order & Inventory: 780 monthly orders (96 pending), 35 transfers awaiting confirmation
+    if(!one('sales_orders')){
+        $orderRows=[];
+        for($i=1;$i<=780;$i++){
+            $pending=$i<=96;
+            $orderRows[]=[
+                'code'=>sprintf('SO-SMP-%04d',$i),
+                'customer_id'=>$customerIds[($i-1)%count($customerIds)],
+                'branch_id'=>$branchIds[($i-1)%4],
+                'delivery_note'=>$pending?'Pending fulfillment':'Delivered',
+                'state'=>$pending?'reserved':'delivered',
+                'created_by'=>$u,
+                'created_at'=>$relTime(-($i%28),'10:00:00'),
+            ];
+        }
+        $orderIds=addMany('sales_orders',$orderRows);
+        $lineRows=[];
+        foreach($orderIds as $oid) $lineRows[]=['order_id'=>$oid,'product_id'=>$productIds[7],'qty'=>'1.000'];
+        $lineIds=addMany('sales_lines',$lineRows);
+        $reservationRows=[];$reservedByBranch=[];
+        foreach(array_slice($lineIds,0,96) as $idx=>$lineId){
+            $branchId=$branchIds[$idx%count($branchIds)];
+            $balance=$opsBalances[$branchId]??null;
+            if(!$balance) continue;
+            $reservationRows[]=['balance_id'=>$balance['id'],'sales_line_id'=>$lineId,'qty'=>'1.000','state'=>'active'];
+            $reservedByBranch[$branchId]=bcadd($reservedByBranch[$branchId]??'0','1.000',3);
+        }
+        addMany('reservations',$reservationRows);
+        foreach($reservedByBranch as $branchId=>$qty){
+            $balance=$opsBalances[$branchId];
+            change('stock_balances',$balance['id'],['reserved'=>bcadd((string)$balance['reserved'],$qty,3)]);
+        }
+    }
+    if(!one('transfers') && $batchIds){
+        $trfRows=[];
+        for($i=1;$i<=35;$i++){
+            $trfRows[]=[
+                'code'=>sprintf('TRF-SMP-%03d',$i),
+                'source_id'=>$warehouses[$i%2],
+                'destination_id'=>$branchIds[($i-1)%4],
+                'product_id'=>$productIds[7],
+                'batch_id'=>$opsBatch['id'],
+                'qty'=>'10.000',
+                'state'=>'dispatched',
+                'requested_by'=>$u,
+                'dispatched_by'=>$u,
+                'dispatched_at'=>$relTime(-1,'09:00:00'),
+            ];
+        }
+        $transferIds=addMany('transfers',$trfRows);
+        $transferReservations=[];$movedBySource=[];
+        foreach($transferIds as $idx=>$transferId){
+            $source=$warehouses[($idx+1)%2];
+            $balance=$opsBalances[$source]??null;
+            if(!$balance) continue;
+            $transferReservations[]=['balance_id'=>$balance['id'],'transfer_id'=>$transferId,'qty'=>'10.000','state'=>'issued'];
+            $movedBySource[$source]=bcadd($movedBySource[$source]??'0','10.000',3);
+        }
+        addMany('reservations',$transferReservations);
+        foreach($movedBySource as $source=>$qty){
+            $balance=$opsBalances[$source];
+            change('stock_balances',$balance['id'],['on_hand'=>bcsub((string)$balance['on_hand'],$qty,3)]);
+        }
+    }
+
+    // 4. Procurement: 42 urgent requests
+    if(!one('purchase_requests')){
+        $prRows=[];
+        for($i=1;$i<=42;$i++){
+            $prRows[]=[
+                'code'=>sprintf('PR-SMP-%03d',$i),
+                'branch_id'=>$branchIds[($i-1)%4],
+                'product_id'=>$productIds[$i%count($productIds)],
+                'reason'=>'Urgent peak season stock replenishment',
+                'qty'=>'20.000',
+                'state'=>'open',
+            ];
+        }
+        addMany('purchase_requests',$prRows);
+    }
+
+    // 2. Repair & Warranty: 124 requests (47 unresolved, 77 completed)
+    $ticketIds=array_column(many('tickets'),'id');
+    if(!$ticketIds){
+        $models=['Kubota L4018 Tractor','Yanmar YH850 Combine Harvester','Solar Drip Irrigation Kit 500m','Massey Ferguson MF240','Honda GX390 Rice Thresher'];
+        $cats=['Tractor','Harvester','Irrigation','Tractor','Thresher'];
+        $issues=[
+            'Hydraulic PTO pressure drop during cane furrow plowing',
+            'Thresher drum belt slip and bearing vibration',
+            'Solar pump controller fault and pressure loss',
+            'Scheduled 250-hour engine oil & fuel filter service',
+            'Recoil starter assembly jammed during harvest prep',
+        ];
+        $unresolvedStates=['pending','ready','assigned','in_repair','awaiting_parts'];
+        $ticketRows=[];
+        for($i=1;$i<=124;$i++){
+            $unresolved=$i<=47;
+            $state=$unresolved?$unresolvedStates[($i-1)%count($unresolvedStates)]:'completed';
+            $mIdx=($i-1)%count($models);
+            $techId=$techIds[($i-1)%count($techIds)];
+            $warranty=$i%5===0?'unverified':($i%2===0?'expired':'valid');
+            $coverage=$warranty==='valid'?'warranty':($warranty==='expired'?'non_warranty':'pending');
+            $ticketRows[]=[
+                'code'=>codeFor('REP'),'branch_id'=>$branchIds[($i-1)%4],'customer_id'=>$customerIds[($i-1)%count($customerIds)],
+                'serial_no'=>sprintf('NEG-%s-%04d',strtoupper(substr($cats[$mIdx],0,3)),$i),
+                'equipment_model'=>$models[$mIdx],'equipment_category'=>$cats[$mIdx],
+                'service_type'=>$i%3===0?'Preventive Maintenance':($warranty==='valid'?'Warranty Repair':'Out-of-Warranty Repair'),
+                'urgent'=>$i<=20?1:0,'problem'=>$issues[$mIdx],'warranty_result'=>$warranty,'coverage'=>$coverage,
+                'assigned_technician_id'=>$techId,'msu_unit'=>sprintf('MSU-%02d',1+(($i-1)%6)),
+                'scheduled_date'=>$unresolved?$day1:$today,'state'=>$state,'opened_by'=>$u,
+                'completed_at'=>$state==='completed'?now():null,
+            ];
+        }
+        $ticketIds=addMany('tickets',$ticketRows);
+    }
+
+    // 3. Technician Scheduling: 21 conflicts
+    if(!one('visits',['conflict_flagged'=>1]) && $ticketIds){
+        $visitRows=[];
+        for($i=1;$i<=21;$i++){
+            $cDate=$i%2===0?$day2:$day1;
+            $visitRows[]=[
+                'code'=>codeFor('VIS'),'ticket_id'=>$ticketIds[($i-1)%count($ticketIds)],'technician_id'=>$techIds[($i-1)%count($techIds)],
+                'vehicle_id'=>null,'msu_unit'=>sprintf('MSU-%02d',1+(($i-1)%6)),'scheduled_date'=>$cDate,
+                'starts_at'=>$cDate.' 08:00:00','ends_at'=>$cDate.' 12:00:00','state'=>'assigned',
+                'assigned_by'=>$u,'conflict_flagged'=>1,'conflict_reason'=>'Overlaps approved HR leave on '.$cDate,
+            ];
+        }
+        addMany('visits',$visitRows);
+    }
+
+    // 5. Quality & Complaints: 32 complaints
+    if(!one('complaints') && $ticketIds && $batchIds){
+        $cmpRows=[];
+        for($i=1;$i<=32;$i++){
+            $cmpRows[]=[
+                'code'=>sprintf('CMP-SMP-%03d',$i),'ticket_id'=>$ticketIds[($i-1)%count($ticketIds)],
+                'customer_id'=>$customerIds[($i-1)%count($customerIds)],'batch_id'=>$batchIds[($i-1)%count($batchIds)],
+                'branch_id'=>$branchIds[($i-1)%4],'issue'=>'Batch quality complaint #'.$i,
+                'state'=>'open','opened_by'=>$u,
+            ];
+        }
+        addMany('complaints',$cmpRows);
+    }
+
+    audit('SAMPLE_DATA_SEEDED',9);
 }

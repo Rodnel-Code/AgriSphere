@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if(PHP_SAPI!=='cli') exit;
+if(PHP_SAPI!=='cli' && !defined('AIES_SCHEDULED_REQUEST')) exit;
 require __DIR__.'/../config/database.php';
 require __DIR__.'/../app/core.php';
 require __DIR__.'/../app/operations.php';

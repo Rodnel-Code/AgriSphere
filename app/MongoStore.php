@@ -55,7 +55,7 @@ final class MongoStore {
         }
         if(isset($data['qty'])) check(bccomp((string)$data['qty'],'0',3)>0,'Positive quantity required');
     }
-    public function insert(string $table,array $data): int {
+    private function prepareRow(string $table,array $data): array {
         foreach($this->schema['collections'][$table]['fields'] as $key=>$type){
             if(!array_key_exists($key,$data)) $data[$key]=match($type){'now'=>now(),'zero'=>0,default=>null};
         }
@@ -63,12 +63,33 @@ final class MongoStore {
             if(isset($data[$field])) $data[$field]=bcadd((string)$data[$field],'0',3);
         }
         $this->validate($table,$data);
+        return $data;
+    }
+    public function insert(string $table,array $data): int {
+        $data=$this->prepareRow($table,$data);
         $seq=$this->command(['findAndModify'=>'_counters','query'=>['_id'=>$table],'update'=>['$inc'=>['value'=>1]],'upsert'=>true,'new'=>true]);
         $id=$seq[0]['value']['value'];
         $bulk=new BulkWrite();
         $bulk->insert(['_id'=>$id,'id'=>$id]+$data);
         $this->write($table,$bulk);
         return $id;
+    }
+    public function bulkInsert(string $table,array $rows): array {
+        if(!$rows) return [];
+        $prepared=[];
+        foreach($rows as $row) $prepared[]=$this->prepareRow($table,$row);
+        $count=count($prepared);
+        $seq=$this->command(['findAndModify'=>'_counters','query'=>['_id'=>$table],'update'=>['$inc'=>['value'=>$count]],'upsert'=>true,'new'=>true]);
+        $end=$seq[0]['value']['value'];
+        $id=$end-$count+1;
+        $bulk=new BulkWrite();
+        $ids=[];
+        foreach($prepared as $data){
+            $bulk->insert(['_id'=>$id,'id'=>$id]+$data);
+            $ids[]=$id++;
+        }
+        $this->write($table,$bulk);
+        return $ids;
     }
     public function update(string $table,array $filter,array $data): int {
         if($table==='audit_events'||!$filter) throw new LogicException('Update denied');
@@ -96,6 +117,7 @@ function must(string $t,int|array $filter,array $options=[]): array {
     return $r;
 }
 function add(string $t,array $data): int {global $db;return $db->insert($t,$data);}
+function addMany(string $t,array $rows): array {global $db;return $db->bulkInsert($t,$rows);}
 function change(string $t,int $id,array $data): void {global $db;check($db->update($t,['id'=>$id],$data)===1,'Record unavailable',404);}
 function modify(string $t,array $filter,array $data): void {global $db;$db->update($t,$filter,$data);}
 function removeDocs(string $t,array $filter): void {global $db;$db->remove($t,$filter);}

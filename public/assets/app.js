@@ -197,17 +197,60 @@ function edit(title, spec, save, defaults = {}) {
 function table(i, rows) {
   const t = all('main table')[i],
     body = $('tbody', t) || t.createTBody();
-  body.replaceChildren();
-  if (!rows.length) {
-    const cell = body.insertRow().insertCell();
-    cell.colSpan = 20;
-    cell.className = 'empty';
-    cell.textContent = 'No records to display.';
+  const wrap = t.parentElement;
+  if (wrap?.nextElementSibling?.classList.contains('table-pager')) wrap.nextElementSibling.remove();
+  const renderRows = (slice) => {
+    body.replaceChildren();
+    if (!slice.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 20;
+      cell.className = 'empty';
+      cell.textContent = 'No records to display.';
+    }
+    for (const row of slice) {
+      const tr = body.insertRow();
+      for (const v of row) tr.insertCell().append(v instanceof Node ? v : String(v ?? '—'));
+    }
+  };
+  if (rows.length <= 10) {
+    renderRows(rows);
+    return;
   }
-  for (const row of rows) {
-    const tr = body.insertRow();
-    for (const v of row) tr.insertCell().append(v instanceof Node ? v : String(v ?? '—'));
-  }
+  let p = 1;
+  const pageSize = 10,
+    totalPages = Math.ceil(rows.length / pageSize);
+  const pager = el('div', '', 'repair-pagination table-pager');
+  const info = el('span', '', 'font-mono text-mono-md text-light-on-surface-variant');
+  const controls = el('div', '', 'flex items-center gap-2');
+  const prev = el('button', 'Previous', 'action');
+  prev.type = 'button';
+  const pageLbl = el('span', '', 'font-mono text-mono-md text-on-limestone');
+  const next = el('button', 'Next', 'action');
+  next.type = 'button';
+  controls.append(prev, pageLbl, next);
+  pager.append(info, controls);
+  wrap.after(pager);
+  const drawPage = () => {
+    const start = (p - 1) * pageSize;
+    renderRows(rows.slice(start, start + pageSize));
+    info.textContent = `Showing ${start + 1}–${Math.min(start + pageSize, rows.length)} of ${rows.length}`;
+    pageLbl.textContent = `Page ${p} of ${totalPages}`;
+    prev.disabled = p <= 1;
+    next.disabled = p >= totalPages;
+  };
+  prev.onclick = () => {
+    if (p > 1) {
+      p--;
+      drawPage();
+    }
+  };
+  next.onclick = () => {
+    if (p < totalPages) {
+      p++;
+      drawPage();
+    }
+  };
+  drawPage();
 }
 const badge = (t) => el('span', label(t), 'status');
 const act = (t, r, id, data = {}) => btn(t, () => save(r, data, id));
@@ -255,7 +298,7 @@ async function render(k, target) {
   const doc = await template(view);
   root.style.visibility = 'hidden';
   root.replaceChildren(...doc.body.children);
-  document.title = 'AgriSphere Integrated Enterprise System';
+  document.title = k === '01' ? doc.title : 'AgriSphere Integrated Enterprise System';
   root.dataset.screen = k;
   document.body.className = doc.body.className;
   $('#screen').textContent = all('style', doc)
@@ -277,6 +320,7 @@ async function render(k, target) {
         '08': quality,
         '09': maintenance,
         10: admin,
+        '11': expiry,
       }[k]();
     }
   } catch (e) {
@@ -306,16 +350,70 @@ async function signedIn() {
   me = await api('me');
   await render('03');
 }
+function bindLogin(form) {
+  const { username, password } = form.elements;
+  const banner = $('#loginBanner');
+  const label = $('#loginBtnLabel');
+  const drawer = $('#policyDrawer');
+  const toggle = $('#policyToggleBtn');
+  toggle.onclick = () => {
+    drawer.hidden = !drawer.hidden;
+    toggle.setAttribute('aria-expanded', String(!drawer.hidden));
+    $('#policyChevron').textContent = drawer.hidden ? 'expand_more' : 'expand_less';
+  };
+  username.oninput = () => {
+    const id = username.value.trim().toLowerCase();
+    $('#identityBadge').hidden = !(id.endsWith('@agrisphere.org') || id === 'evance');
+    $('#usernameError').hidden = true;
+  };
+  password.oninput = () => { $('#passwordError').hidden = true; };
+  password.onkeyup = (event) => { $('#capsWarning').hidden = !event.getModifierState('CapsLock'); };
+  password.onblur = () => { $('#capsWarning').hidden = true; };
+  form.oninput = () => { banner.hidden = true; };
+  function showError(message) {
+    $('#bannerText').textContent = message;
+    banner.classList.add('error', 'border-light-error');
+    banner.hidden = false;
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const identifier = username.value.trim();
+    $('#usernameError').hidden = !!identifier;
+    $('#passwordError').hidden = !!password.value;
+    if (!identifier || !password.value) {
+      showError('Enter your username or email and password.');
+      (identifier ? password : username).focus();
+      return;
+    }
+    run(async () => {
+      banner.hidden = true;
+      label.textContent = 'Verifying...';
+      let result;
+      try {
+        result = await api('login', { identifier, password: password.value });
+      } catch (error) {
+        showError(error.message);
+        return;
+      } finally {
+        label.textContent = 'Log In';
+      }
+      ss.mode = result.scope;
+      if (result.scope === 'full') await signedIn();
+      else await render(result.scope === 'setup' ? '01f' : '01b');
+    });
+  };
+}
 async function auth(k) {
   const f = $('form'),
     inputs = all('input,select', root);
-  for (const n of inputs) n.required = n.id !== 'ehRegEmail';
-  for (const n of inputs) if (n.placeholder?.includes('@agrisphere.org')) n.placeholder = 'username@gmail.com';
-  for (const b of all('form button[type=button]'))
+  for (const n of inputs) n.required = n.id !== 'ehRegEmail' && n.id !== 'trustedTerminalCheck';
+  for (const n of inputs) if (k !== '01' && n.placeholder?.includes('@agrisphere.org')) n.placeholder = 'username@gmail.com';
+  for (const b of all('form button[type=button]:not(#policyToggleBtn)'))
     click(b, () => {
       const n = $('input', b.parentElement);
       if (n) {
         n.type = n.type === 'password' ? 'text' : 'password';
+        if (k === '01') b.setAttribute('aria-label', n.type === 'password' ? 'Show password' : 'Hide password');
         b.querySelector('span').textContent = n.type === 'password' ? 'visibility' : 'visibility_off';
       }
     });
@@ -331,13 +429,7 @@ async function auth(k) {
         }[a.id] || '01',
       ),
     );
-  if (k === '01')
-    submit(f, async () => {
-      const { scope } = await api('login', { identifier: inputs[0].value, password: inputs[1].value });
-      ss.mode = scope;
-      if (scope === 'full') await signedIn();
-      else await render(scope === 'setup' ? '01f' : '01b');
-    });
+  if (k === '01') bindLogin(f);
   if (k === '02' || k === '01e') {
     const o = await api('options');
     options($('#requestedRole,#ehRole'), o.roles, 'Select role');
@@ -460,11 +552,12 @@ const modules = {
   '06': ['Technician Scheduling', 'engineering', 'manage hr field overview'],
   '07': ['Procurement & Receiving', 'local_shipping', 'buy warehouse inspect overview'],
   '08': ['Quality & Batches', 'verified', 'inspect warehouse service overview'],
+  '11': ['Batch & Expiry', 'schedule', 'inspect warehouse overview'],
   '09': ['Asset Maintenance', 'agriculture', 'maintain overview'],
   10: ['Admin & Audit', 'admin_panel_settings', 'admin audit'],
 };
 function shell() {
-  const order = me.role === 'admin' ? ['03', '10', '04', '05', '06', '07', '08', '09'] : null;
+  const order = me.role === 'admin' ? ['03', '10', '04', '05', '06', '07', '08', '11', '09'] : null;
   const entries = Object.entries(modules)
     .filter(([k, [, , p]]) => p === '*' || can(p))
     .sort(([a], [b]) => (order ? order.indexOf(a) - order.indexOf(b) : Number(a) - Number(b)));
@@ -503,35 +596,14 @@ function shell() {
     if (isActive) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   };
-  if (screen !== '03') {
-    nav.replaceChildren();
-    for (const [k, [t, icon]] of entries) {
-      const a = links[0].cloneNode(false);
-      a.append(el('span', icon, 'material-symbols-outlined'), el('span', t));
-      markActive(a, k);
-      click(a, () => render(k));
-      nav.append(a);
-    }
-  } else
-    for (const a of links) {
-      let k = /dashboard/i.test(a.textContent)
-        ? '03'
-        : /inventory/i.test(a.textContent)
-          ? '04'
-          : /repair/i.test(a.textContent)
-            ? '05'
-            : /schedul/i.test(a.textContent)
-              ? '06'
-              : /procurement/i.test(a.textContent)
-                ? '07'
-                : /quality/i.test(a.textContent)
-                  ? '08'
-                  : /maintenance/i.test(a.textContent)
-                    ? '09'
-                    : '10';
-      markActive(a, k);
-      click(a, () => render(k));
-    }
+  nav.replaceChildren();
+  for (const [k, [t, icon]] of entries) {
+    const a = links[0].cloneNode(false);
+    a.append(el('span', icon, 'material-symbols-outlined'), el('span', t));
+    markActive(a, k);
+    click(a, () => render(k));
+    nav.append(a);
+  }
   const head = $('header>div').lastElementChild;
   const location = find('branches', me.scope_branch);
   const profile = btn(
@@ -696,6 +768,41 @@ function dashboard() {
     );
     click($('button', a), () => render(k, t));
   });
+  $('#operationsDashboardCards')?.remove();
+  const container = $('main section:last-child > div') || $('main section:last-child');
+  if (container && can('overview')) {
+    const summaryDefs = [
+      ['Order & Inventory', (stats.recent_sales ?? 0) + ' orders (' + (stats.orders ?? 0) + ' pending)', (stats.transfers ?? 0) + ' transfers awaiting confirmation', '04'],
+      ['Repair & Warranty', String(stats.tickets_total ?? 0), (stats.repairs ?? 0) + ' unresolved requests', '05'],
+      ['Technician Scheduling', String(stats.conflicts ?? 0), 'Conflicting schedules flagged', '06'],
+      ['Procurement', String(stats.requests ?? 0), 'Urgent procurement requests', '07'],
+      ['Quality & Complaints', String(stats.complaints ?? 0), 'Open quality complaints', '08'],
+      ['Batch & Expiry Control', String(stats.near_expiry ?? 0), 'Batches nearing expiration', '11'],
+      ['Asset Maintenance', String(stats.overdue ?? 0), 'Overdue maintenance activities', '09'],
+      ['User Access & Audit', (stats.roles_count ?? 0) + ' roles · ' + (stats.audit ?? 0) + ' logs', 'Roles & activity audit trail', '10', 'audit'],
+    ];
+    const sec = el('div', '', 'flex flex-col gap-3 mt-6');
+    sec.id = 'operationsDashboardCards';
+    const hdr = el('div', '', 'flex items-center justify-between gap-2');
+    hdr.append(
+      el('h2', 'Operations Summary', 'font-headline text-headline-md uppercase text-on-limestone'),
+      '',
+    );
+    const grid = el('div', '', 'repair-kpi-grid');
+    for (const [title, valStr, sub, scr, subTab] of summaryDefs) {
+      const card = el('button', '', 'repair-kpi-card text-left');
+      card.type = 'button';
+      card.append(
+        el('span', title, 'repair-kpi-label'),
+        el('span', valStr, 'repair-kpi-value'),
+        el('span', sub, 'cell-sub'),
+      );
+      click(card, () => render(scr, subTab));
+      grid.append(card);
+    }
+    sec.append(hdr, grid);
+    container.append(sec);
+  }
 }
 function formFields(s) {
   return all('input,textarea,select', $(s));
@@ -713,6 +820,31 @@ const box = (title, ...nodes) => {
   n.append(el('h2', title, 'font-headline text-headline-md'), ...nodes);
   return n;
 };
+function paginateList(container, rows, size = 10) {
+  const list = el('div');
+  const pager = el('div', '', 'repair-pagination table-pager');
+  const info = el('span', '', 'font-mono text-mono-md text-light-on-surface-variant');
+  const prev = el('button', 'Previous', 'action');
+  const page = el('span', '', 'font-mono text-mono-md text-on-limestone');
+  const next = el('button', 'Next', 'action');
+  let current = 1;
+  for (const b of [prev, next]) b.type = 'button';
+  pager.append(info, prev, page, next);
+  const draw = () => {
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    current = Math.min(current, pages);
+    const start = (current - 1) * size;
+    list.replaceChildren(...rows.slice(start, start + size));
+    info.textContent = rows.length ? `Showing ${start + 1}–${Math.min(start + size, rows.length)} of ${rows.length}` : '0 records';
+    page.textContent = `Page ${current} of ${pages}`;
+    prev.disabled = current === 1;
+    next.disabled = current === pages;
+  };
+  prev.onclick = () => { if (current > 1) { current--; draw(); } };
+  next.onclick = () => { if (current < Math.ceil(rows.length / size)) { current++; draw(); } };
+  container.append(list, pager);
+  draw();
+}
 function summary() {
   const fields = {
     '04': 'orders transfers shortages',
@@ -764,11 +896,10 @@ async function orders() {
       '#tabOrders>div>div:first-child>span',
       rec ? 'FEFO · ' + rec.batch_no + ' · ' + (rec.expiry_on || 'Undated') : 'No eligible batch',
     );
-    ['available', 'reserved', 'held', 'expired'].forEach(
-      (key, i) =>
-      (cols[i].lastElementChild.textContent =
-        Number(list.reduce((v, x) => v + Number(x[key]), 0).toFixed(3)) + ' ' + unit),
-    );
+    ['available', 'reserved', 'held', 'expired'].forEach((key, i) => {
+      const total = list.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
+      cols[i].lastElementChild.textContent = String(Number(total.toFixed(3)));
+    });
   }
   product.selectedIndex = product.options.length > 1 ? 1 : 0;
   product.onchange = stock;
@@ -790,7 +921,8 @@ async function orders() {
         p = find('products', l.product_id);
       return [
         o.code,
-        name('customers', o.customer_id) + ' · ' + l.product + ' × ' + l.qty,
+        (o.customer || name('customers', o.customer_id)) +
+          (l.product ? ' · ' + l.product + ' × ' + l.qty : o.delivery_note ? ' · ' + o.delivery_note : ''),
         badge(o.state),
         line(
           warehouse && o.state === 'reserved' && act('Pick/Pack', 'pack', o.id),
@@ -1363,6 +1495,9 @@ async function schedule() {
       for (const a of arr('assets').filter((x) => x.flag === 'overdue' && x.asset_type === 'vehicle'))
         warning.append(btn(a.code + ' overdue · Open maintenance', () => render('09')));
     }
+    const conflicts = v.filter((x) => x.conflict_flagged).length;
+    if (conflicts)
+      warning.append(el('span', conflicts + ' schedule conflict(s) flagged for resolution', 'badge-pill badge-warranty-unverified'));
     if (!warning.children.length) warning.append('No pending assignments.');
     table(
       0,
@@ -1395,6 +1530,8 @@ async function schedule() {
             x.starts_at,
             x.vehicle,
             badge(x.state),
+            x.conflict_flagged &&
+              el('span', x.conflict_reason || 'Schedule conflict', 'badge-pill badge-warranty-unverified'),
             manage && x.state === 'assigned' && act('Unassign', 'unassign', x.id),
           ),
         ),
@@ -1662,14 +1799,12 @@ async function quality() {
   body.replaceChildren(log);
   if (can('warehouse')) {
     log.textContent = 'Supplier returns';
-    for (const x of arr('supplier_returns'))
-      body.append(
+    paginateList(body, arr('supplier_returns').map((x) =>
         line(
           find('receipts', x.receipt_id).batch_no,
           badge(x.state),
           x.state === 'pending' && act('Confirm return', 'return', x.id),
-        ),
-      );
+        )));
   } else {
     if (service) {
       await load('customers');
@@ -1687,8 +1822,7 @@ async function quality() {
         ),
       );
     }
-    for (const x of arr('complaints'))
-      body.append(
+    const rows = arr('complaints').map((x) =>
         line(
           x.code,
           x.issue,
@@ -1700,19 +1834,35 @@ async function quality() {
             edit(x.code, { details: 'long' }, (d) => save('nonconformance', d, x.id)),
           ),
           x.state === 'open' && act('Close complaint', 'close_complaint', x.id),
-        ),
-      );
-    for (const x of arr('nonconformances'))
-      body.append(
+        ));
+    rows.push(...arr('nonconformances').map((x) =>
         line(
           x.code,
           x.details,
           badge(x.state),
           inspect && x.state === 'open' && act('Resolve', 'resolve', x.id),
-        ),
-      );
+        )));
+    paginateList(body, rows);
   }
-  if (body.children.length === 1) body.append(el('p', 'No records yet.', 'empty'));
+}
+async function expiry() {
+  await load('stock products');
+  const title = $('main h1');
+  if (title) title.textContent = 'Batch & Expiry';
+  const near = arr('stock').filter((x) => x.expiry_on).sort((a,b) => a.expiry_on.localeCompare(b.expiry_on));
+  table(0, near.map((x) => [
+    x.batch_no,
+    name('products', x.product_id),
+    x.expiry_on,
+    x.available + ' ' + (x.unit || ''),
+    badge(+x.expired ? 'Blocked' : x.quality_state),
+    +x.expired ? badge('Expired stock blocked') : btn('Issue earliest first', async () => {
+      ss.expiryProduct = String(x.product_id);
+      await render('04');
+    }),
+  ]));
+  const heads = all('main table thead th');
+  ['Batch','Product','Expiry','Available','Status','Action'].forEach((v,i)=>{if(heads[i]) heads[i].textContent=v;});
 }
 async function maintenance() {
   if (can('audit')) return summary();
@@ -1783,6 +1933,14 @@ async function admin() {
     return;
   }
   await load('users registrations roles reset_requests employees products customers suppliers');
+  await load('permissions role_permissions');
+  const rolePerms = box('Role permissions');
+  paginateList(rolePerms, arr('roles').map((r) => {
+    const ids = arr('role_permissions').filter((x) => x.role_id === r.id).map((x) => x.permission_id);
+    const codes = arr('permissions').filter((x) => ids.includes(x.id)).map((x) => x.code).sort();
+    return line(el('strong', r.name), el('span', codes.join(' · ') || 'No permissions'));
+  }));
+  $('#tabAudit').append(rolePerms);
   const search = $('input[type=search]'),
     filter = options(
       $('#tabUsers select'),

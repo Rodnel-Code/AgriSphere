@@ -1,58 +1,47 @@
-# AIES | Recommended project structure
+# AIES | Project Folder Architecture
 
-Use a single modular PHP application with Composer PSR-4 autoloading, PDO, server-rendered PHP templates, JavaScript modules and compiled Tailwind CSS. One database lets receiving, quality and inventory share a transaction. No separate API deployment is required. This is a proposed layout only.
+AgriSphere2 is a modular PHP 8.2 + MongoDB application with a single HTTP entry point (`public/index.php`), Stitch HTML templates (`resources/stitch/`), compiled Tailwind CSS (`public/assets/theme.css`), and a vanilla ES module frontend (`public/assets/app.js`).
 
 ```text
 AgriSphere2/
 ├── public/                          Apache document root
-│   ├── index.php                    Single HTTP entry point
-│   ├── .htaccess                    Route non-file requests to index.php
-│   └── assets/                       Built CSS, JS, fonts and images
-├── bootstrap/
-│   └── app.php                      Configuration and dependency wiring
+│   ├── index.php                    Single HTTP entry point & JSON API router
+│   ├── .htaccess                    Apache rewrite / security rules
+│   └── assets/                      Built CSS (theme.css, app.css), app.js & local fonts
 ├── config/
-│   ├── app.php
-│   ├── database.php
-│   ├── mail.php
-│   └── policies.php                 Timeouts and reporting windows
-├── routes/
-│   ├── web.php                      Screens and submissions
-│   └── data.php                     Authorized lookups and dashboard updates
+│   └── database.php                 MongoDB connection & private secret loader
 ├── app/
-│   ├── Http/Middleware/             Session, CSRF, permission and branch checks
-│   ├── Shared/                      Connection, transaction, validation and clock
-│   ├── Modules/
-│   │   ├── Identity/                SCR-01 family and 02
-│   │   ├── Dashboard/               SCR-03 queries and notifications
-│   │   ├── Sales/                   Orders, delivery and serial records
-│   │   ├── Inventory/               FEFO, reservation, transfer and ledger
-│   │   ├── Service/                 Repairs, warranty and reports
-│   │   ├── Scheduling/              HR data, eligibility and visits
-│   │   ├── Procurement/             Demand, purchase orders and receiving
-│   │   ├── Quality/                 Inspection, complaints and returns
-│   │   ├── Maintenance/             Assets and work orders
-│   │   └── Administration/          Account review and reference records
-│   └── Infrastructure/              Audit writer, mail delivery and file logging
+│   ├── MongoStore.php               MongoDB driver wrapper, transactions, schema & bulkInsert
+│   ├── core.php                     Validation, permissions, audit & alert helpers
+│   ├── auth.php                     Identity, sessions, registration & recovery
+│   ├── mail.php                     PHPMailer Gmail SMTP & local test mail transport
+│   ├── resources.php                Read endpoints, dashboard KPIs & directory CRUD
+│   ├── operations.php               Orders, FEFO stock, transfers & procurement
+│   └── service.php                  Repairs, dispatch, scheduling, quality, assets & seeding
 ├── resources/
-│   ├── views/                       Layouts, shared components, module folders
-│   ├── css/app.css                  Tailwind entry
-│   └── js/                          Shared entry and per-screen modules
+│   ├── home.html                    SPA shell
+│   ├── tailwind.cjs                 Tailwind configuration
+│   └── stitch/                      26 Stitch HTML screen templates (01–10)
 ├── database/
-│   ├── migrations/                  Ordered, versioned schema changes
-│   └── seeds/                       Roles, permissions, separate demo fixtures
+│   └── migrations/
+│       ├── mongo.json               MongoDB collections, fields, refs, indexes & roles
+│       └── 001_initial.sql          Historical SQL reference
 ├── bin/
-│   ├── migrate.php
-│   └── scheduled.php                Expiry, replenishment and maintenance checks
-├── storage/                         Private logs and runtime cache
+│   ├── check.php                    MongoDB connectivity & collection check
+│   ├── migrate.php                  One-time MongoDB collection, index & role initializer
+│   ├── admin.php                    Initial HQ & admin bootstrap
+│   ├── scheduled.php                Daily maintenance, expiry & session cleanup job
+│   ├── seed-case-study.php          Repeatable test-DB case study seeder (with backup)
+│   └── setup-gmail.ps1              Private Gmail app password setup
 ├── tests/
-│   ├── Unit/                        Eligibility, dates and state rules
-│   ├── Integration/                 PDO transactions and multi-user races
-│   └── Feature/                     End-to-end flows and permission checks
-├── docs/                            requirements.md, architecture.md, schema.sql
-├── .env.example
+│   ├── flows.mjs                    End-to-end API workflow tests
+│   └── navigation.cjs               Playwright UI navigation & permission tests
+├── docs/                            requirements.md, architecture.md, release-checklist.md, schema.sql
+├── vendor/                          Composer dependencies (PHPMailer)
+├── .htaccess
 ├── .gitignore
 ├── composer.json
-├── package.json
+├── composer.lock
 └── README.md
 ```
 

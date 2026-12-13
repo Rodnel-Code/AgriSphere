@@ -31,6 +31,10 @@
 [hidden] {
   display: none !important;
 }
+/* Keep the original typefaces for the header wordmark and footer. */
+:is(.font-display, .font-headline, .font-mono, code, pre, kbd, samp):not(header .font-headline.tracking-tight, footer, footer *) {
+  font-family: Inter, system-ui, sans-serif;
+}
 body {
   background: #efefe1;
   color: #1b1c14;
@@ -80,7 +84,7 @@ button:disabled {
   background: #121f0066;
 }
 #modal h2 {
-  font: 600 26px 'Cormorant Garamond';
+  font: 600 24px/1.25 Inter, system-ui, sans-serif;
   margin-bottom: 12px;
 }
 #modal label,
@@ -147,7 +151,7 @@ tbody td {
   overflow-wrap: anywhere;
 }
 tbody td:first-child {
-  font: 500 12px 'IBM Plex Mono';
+  font: 500 12px Inter, system-ui, sans-serif;
   color: #334515;
 }
 .status {
@@ -359,6 +363,17 @@ header .line {
     background-color 0.2s ease,
     color 0.2s ease;
 }
+#root aside:has(nav) nav a:not(.sidebar-active) {
+  background: transparent !important;
+  color: #1a1c16 !important;
+  font-weight: 500;
+}
+#root aside:has(nav) nav a:not(.sidebar-active) .material-symbols-outlined {
+  color: #45483d !important;
+}
+#root aside:has(nav) nav a:not(.sidebar-active):hover {
+  background: rgba(59, 82, 24, 0.08) !important;
+}
 #root aside:has(nav) nav a .material-symbols-outlined {
   flex-shrink: 0;
   transition: transform 0.2s ease;
@@ -438,7 +453,6 @@ header .line {
   gap: 8px;
 }
 .repair-kpi-label {
-  font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
@@ -446,8 +460,7 @@ header .line {
   color: #45483d;
 }
 .repair-kpi-value {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.05;
   color: #334515;
@@ -515,7 +528,6 @@ header .line {
   line-height: 1.35;
 }
 .cell-mono {
-  font-family: 'IBM Plex Mono', monospace;
   font-size: 11px;
   color: #334515;
 }

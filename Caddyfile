@@ -1,0 +1,11 @@
+:{$PORT:80} {
+    root * /app/public
+    encode zstd gzip
+    @allowed path / /index.php /cron.php /assets/*
+    handle @allowed {
+        php_server
+    }
+    handle {
+        respond 404
+    }
+}
