@@ -1,19 +1,21 @@
 <?php
 declare(strict_types=1);
-if(PHP_SAPI!=='cli') exit;
+if (PHP_SAPI !== 'cli') exit;
 require __DIR__.'/../config/database.php';
 try {
-    $db=connect();
-    $db->command(['ping'=>1]);
-    echo "Connected to MongoDB.\n";
-    $names=array_column($db->command(['listCollections'=>1,'nameOnly'=>true]),'name');
-    $missing=array_diff(array_keys($db->schema['collections']),$names);
-    echo count($missing)." application collections missing.\n";
-    if($missing) exit(2);
-} catch(MongoDB\Driver\Exception\AuthenticationException $e){
-    fwrite(STDERR,"MongoDB authentication failed. Update the database user connection URI.\n");
-    exit(1);
-} catch(Throwable $e){
-    fwrite(STDERR,"MongoDB configuration or connection error (".get_class($e).").\n");
+    $db = connect();
+    $columns = tableColumns();
+    foreach ($columns as $table => $fields) {
+        $names = implode(',', array_map(fn($key) => identifier($table, $key), $fields));
+        $db->query("SELECT $names FROM ".identifier($table)." LIMIT 0");
+    }
+    echo "Connected to MySQL database ".databaseName().". Verified ".count($columns)." tables and their columns.\n";
+    foreach (['roles','permissions','role_permissions'] as $table) {
+        $count = $db->query('SELECT COUNT(*) FROM '.identifier($table))->fetchColumn();
+        echo "$table = $count\n";
+        if (!$count) exit(2);
+    }
+} catch (PDOException $e) {
+    fwrite(STDERR, "MySQL check failed (".($e->errorInfo[1] ?? $e->getCode())."). Check the server, credentials and database.sql import.\n");
     exit(1);
 }

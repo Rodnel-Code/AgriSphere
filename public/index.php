@@ -72,22 +72,16 @@ try {
     $db->commit();
     $encoded=json_encode(['data'=>deliverPending($result)],JSON_THROW_ON_ERROR);
     if(isset($cookieToken)) setcookie('aies_session',$cookieToken,[
-        'expires'=>$cookieToken===''?1:0,'path'=>dirname($_SERVER['SCRIPT_NAME'])?:'/',
+        'expires'=>$cookieToken===''?1:0,'path'=>str_replace(' ', '%20', dirname($_SERVER['SCRIPT_NAME'])) ?: '/',
         'secure'=>!empty($_SERVER['HTTPS']) || getenv('AIES_SECURE')!=='0','httponly'=>true,'samesite'=>'Strict']);
     echo $encoded;
 } catch(Throwable $e) {
     if(isset($db)&&$db->inTransaction()) $db->rollBack();
     $status=$e instanceof ApiError?$e->getCode():500;
-    if($e instanceof ApiError && $status===409) error_log('API conflict: '.$e->getMessage());
-    if($e instanceof ApiError && $status===409) error_log('API conflict: '.$e->getMessage());
-    if($e instanceof MongoDB\Driver\Exception\Exception){
-        error_log('MongoDB request failure '.get_class($e).' '.$e->getCode().': '.$e->getMessage());
-        $status=in_array($e->getCode(),[11000,112,121,251],true)?409:503;
-        if($e instanceof MongoDB\Driver\Exception\BulkWriteException && $e->getWriteResult()->getWriteErrors()){
-            $status=409;
-            foreach($e->getWriteResult()->getWriteErrors() as $writeError)
-                error_log('MongoDB write error '.$writeError->getCode().': '.$writeError->getMessage());
-        }
+    if ($e instanceof PDOException) {
+        $code = (int)($e->errorInfo[1] ?? 0);
+        error_log("MySQL request failure $code");
+        $status = in_array($code, [1048,1062,1205,1213,1264,1292,1364,1406,1451,1452,3819,4025], true) ? 409 : 503;
     }
     if($status===500) error_log(get_class($e).' '.$e->getCode().' in '.basename($e->getFile()).':'.$e->getLine());
     http_response_code($status);
@@ -96,8 +90,8 @@ try {
 function dispatchRequest(): mixed {
     global $method,$resource,$id;
     if($method==='GET' && $resource==='options') return [
-        'roles'=>many('roles',['privileged'=>0],['projection'=>['_id'=>0,'id'=>1,'name'=>1]]),
-        'branches'=>many('branches',['active'=>1],['projection'=>['_id'=>0,'id'=>1,'name'=>1,'code'=>1]])];
+        'roles'=>many('roles',['privileged'=>0],['projection'=>['id'=>1,'name'=>1]]),
+        'branches'=>many('branches',['active'=>1],['projection'=>['id'=>1,'name'=>1,'code'=>1]])];
     if($method==='POST' && in_array($resource,['register','login','forgot','verify','recover','help'],true)) return publicAuth($resource);
     authenticate();
     if($method==='GET' && $resource==='session'){

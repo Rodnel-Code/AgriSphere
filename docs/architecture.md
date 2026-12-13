@@ -1,6 +1,6 @@
 # AIES | Project Folder Architecture
 
-AgriSphere2 is a modular PHP 8.2 + MongoDB application with a single HTTP entry point (`public/index.php`), Stitch HTML templates (`resources/stitch/`), compiled Tailwind CSS (`public/assets/theme.css`), and a vanilla ES module frontend (`public/assets/app.js`).
+AgriSphere2 is a modular PHP 8.2 + MySQL application with a single HTTP entry point (`public/index.php`), Stitch HTML templates (`resources/stitch/`), compiled Tailwind CSS (`public/assets/theme.css`), and a vanilla ES module frontend (`public/assets/app.js`).
 
 ```text
 AgriSphere2/
@@ -9,9 +9,9 @@ AgriSphere2/
 │   ├── .htaccess                    Apache rewrite / security rules
 │   └── assets/                      Built CSS (theme.css, app.css), app.js & local fonts
 ├── config/
-│   └── database.php                 MongoDB connection & private secret loader
+│   └── database.php                 MySQL connection & private secret loader
 ├── app/
-│   ├── MongoStore.php               MongoDB driver wrapper, transactions, schema & bulkInsert
+│   ├── SqlStore.php                 MySQL prepared queries and bulk inserts
 │   ├── core.php                     Validation, permissions, audit & alert helpers
 │   ├── auth.php                     Identity, sessions, registration & recovery
 │   ├── mail.php                     PHPMailer Gmail SMTP & local test mail transport
@@ -23,12 +23,11 @@ AgriSphere2/
 │   ├── tailwind.cjs                 Tailwind configuration
 │   └── stitch/                      26 Stitch HTML screen templates (01–10)
 ├── database/
-│   └── migrations/
-│       ├── mongo.json               MongoDB collections, fields, refs, indexes & roles
-│       └── 001_initial.sql          Historical SQL reference
+│   └── columns.json                 Allowed SQL identifiers
+├── database.sql                     Schema, constraints, triggers and grants
 ├── bin/
-│   ├── check.php                    MongoDB connectivity & collection check
-│   ├── migrate.php                  One-time MongoDB collection, index & role initializer
+│   ├── check.php                    MySQL connectivity & table check
+│   ├── migrate.php                  One-time MySQL table, index & role initializer
 │   ├── admin.php                    Initial HQ & admin bootstrap
 │   ├── scheduled.php                Daily maintenance, expiry & session cleanup job
 │   ├── seed-case-study.php          Repeatable test-DB case study seeder (with backup)
@@ -36,7 +35,7 @@ AgriSphere2/
 ├── tests/
 │   ├── flows.mjs                    End-to-end API workflow tests
 │   └── navigation.cjs               Playwright UI navigation & permission tests
-├── docs/                            requirements.md, architecture.md, release-checklist.md, schema.sql
+├── docs/                            requirements.md, architecture.md, release-checklist.md, database-map.md
 ├── vendor/                          Composer dependencies (PHPMailer)
 ├── .htaccess
 ├── .gitignore
@@ -51,7 +50,7 @@ For XAMPP, use a local virtual host pointing to AgriSphere2/public. Prevent acce
 
 For example, Inventory/Http/TransferController.php validates the request shape, Inventory/Policies/TransferPolicy.php checks authority, Inventory/Services/TransferService.php owns the transaction, and Inventory/Repositories/StockRepository.php performs parameterized queries. Dashboard queries reuse the same scope and filters as module lists. JavaScript may preview eligibility. The server makes the final decision.
 
-Start with [schema.sql](schema.sql) as the baseline for an empty database. It does not create or select a database, seed users or install jobs. Use an explicit migration history for later changes. See [requirements.md](requirements.md) for role grants and screen mappings.
+Import [database.sql](../database.sql) once on a fresh installation. Use an explicit migration history for later changes. See [requirements.md](requirements.md) for role grants and screen mappings.
 
 ## Relational model and invariants
 

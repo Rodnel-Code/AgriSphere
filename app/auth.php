@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 function account(array $filter): ?array {
-    $u=one('users',$filter,['collation'=>['locale'=>'en','strength'=>2]]);
+    $u=one('users',$filter);
     if(!$u||!one('branches',['id'=>$u['branch_id'],'active'=>1])) return null;
     $emp=one('employees',['id'=>$u['employee_id'],'active'=>1]);
     if(!$emp) return null;
@@ -18,7 +18,7 @@ function authenticate(): void {
     global $user,$permissions,$method,$resource,$scope,$zone,$session;
     $token=$_COOKIE['aies_session']??'';
     check(is_string($token)&&strlen($token)===64,'Login required',401);
-    $session=one('user_sessions',['token_digest'=>hash('sha256',$token),'ended_at'=>null,'expires_at'=>['$gt'=>now()]]);
+    $session=one('user_sessions',['token_digest'=>hash('sha256',$token),'ended_at'=>null,'expires_at'=>['>'=>now()]]);
     check($session,'Session expired',401);
     $user=account(['id'=>$session['user_id'],'state'=>'active']);
     check($user,'Inactive account',401);
@@ -28,7 +28,7 @@ function authenticate(): void {
     },true))),'Restricted session',403);
     if($level!=='reset') change('user_sessions',$session['id'],['last_activity'=>now(),'expires_at'=>gmdate('Y-m-d H:i:s',time()+1800)]);
     $ids=array_column(many('role_permissions',['role_id'=>$user['role_id']]),'permission_id');
-    $permissions=array_column(many('permissions',['id'=>['$in'=>$ids]]),'code');
+    $permissions=array_column(many('permissions',['id'=>['IN'=>$ids]]),'code');
     $scope=filter_var($_GET['branch']??$user['branch_id'],FILTER_VALIDATE_INT);
     check($scope>0,'Invalid branch');
     if($scope!==$user['branch_id']&&!can('overview')){
@@ -67,10 +67,9 @@ function newAccount(bool $admin): array {
     }
     $pass=val('password','password');
     check($pass===val('confirm','password'),'Passwords differ');
-    $ci=['collation'=>['locale'=>'en','strength'=>2]];
-    check(!one('users',['username'=>$data['username']],$ci) && !one('registrations',['username'=>$data['username'],'state'=>'pending'],$ci),'Username unavailable',409);
-    check(!one('users',['work_email'=>$data['work_email']],$ci),'That Gmail address is already registered',409);
-    check(!one('registrations',['work_email'=>$data['work_email'],'state'=>'pending'],$ci),'A pending request already exists for that Gmail address',409);
+    check(!one('users',['username'=>$data['username']]) && !one('registrations',['username'=>$data['username'],'state'=>'pending']),'Username unavailable',409);
+    check(!one('users',['work_email'=>$data['work_email']]),'That Gmail address is already registered',409);
+    check(!one('registrations',['work_email'=>$data['work_email'],'state'=>'pending']),'A pending request already exists for that Gmail address',409);
     $id=add('registrations',[
         'user_id'=>null,'submitted_name'=>val('full_name'),'employee_no'=>$empNo,
         'username'=>$data['username'],'work_email'=>$data['work_email'],'password_hash'=>policyPassword($pass),
@@ -102,7 +101,7 @@ function publicAuth(string $action): array {
         return ['submitted'=>true];
     }
     $name=val('identifier');
-    $user=account(['$or'=>[['username'=>$name],['work_email'=>$name]]]);
+    $user=account(['OR'=>[['username'=>$name],['work_email'=>$name]]]);
     $scope=$user['branch_id']??null;
     if($user && $user['state']==='locked' && $user['locked_until'] && $user['locked_until']<=now()){
         change('users',uid(),['state'=>'active','failed_attempts'=>0,'locked_until'=>null]);
@@ -123,7 +122,7 @@ function publicAuth(string $action): array {
     if(!$active) return failure();
     if($action==='login'){
         $pass=val('password','password');
-        $temp=one('credentials',['user_id'=>uid(),'kind'=>'temporary','expires_at'=>['$gt'=>now()],'consumed_at'=>null,'revoked_at'=>null]);
+        $temp=one('credentials',['user_id'=>uid(),'kind'=>'temporary','expires_at'=>['>'=>now()],'consumed_at'=>null,'revoked_at'=>null]);
         if(!password_verify($pass,$temp['secret_hash']??$user['password_hash']??'')){
             $n=$user['failed_attempts']+1;
             change('users',uid(),['failed_attempts'=>$n]+($n>=5?['state'=>'locked','locked_until'=>gmdate('Y-m-d H:i:s',time()+900)]:[]));
@@ -139,7 +138,7 @@ function publicAuth(string $action): array {
     $kind=$action==='verify'?'email':'recovery';
     $code=val('code','short');
     if($kind==='recovery') $code=strtoupper(str_replace('-','',$code));
-    foreach(many('credentials',['user_id'=>uid(),'kind'=>$kind,'consumed_at'=>null,'revoked_at'=>null,'$or'=>[['expires_at'=>null],['expires_at'=>['$gt'=>now()]]],'attempts'=>['$lt'=>5]]) as $row){
+    foreach(many('credentials',['user_id'=>uid(),'kind'=>$kind,'consumed_at'=>null,'revoked_at'=>null,'OR'=>[['expires_at'=>null],['expires_at'=>['>'=>now()]]],'attempts'=>['<'=>5]]) as $row){
         if(hash_equals($row['secret_hash'],secretDigest($code))){
             change('credentials',$row['id'],['consumed_at'=>now()]);
             audit('RECOVERY_VERIFIED',uid());
@@ -160,13 +159,13 @@ function accountAction(string $action,int $id): array {
     if($action==='password'){
         $hash=$user['password_hash'];
         if($session['scope']==='temporary'){
-            $hash=must('credentials',['user_id'=>uid(),'kind'=>'temporary','consumed_at'=>['$ne'=>null]],['sort'=>['id'=>-1]])['secret_hash'];
+            $hash=must('credentials',['user_id'=>uid(),'kind'=>'temporary','consumed_at'=>['<>'=>null]],['sort'=>['id'=>-1]])['secret_hash'];
         }
         if($session['scope']!=='reset') check(password_verify(val('current','password'),$hash??''),'Incorrect current password',403);
         $pass=val('password','password');
         check($pass===val('confirm','password')&&!password_verify($pass,$hash??''),'Confirm a different password');
         change('users',uid(),['password_hash'=>policyPassword($pass),'failed_attempts'=>0]);
-        modify('credentials',['user_id'=>uid(),'kind'=>['$ne'=>'recovery'],'revoked_at'=>null],['revoked_at'=>now()]);
+        modify('credentials',['user_id'=>uid(),'kind'=>['<>'=>'recovery'],'revoked_at'=>null],['revoked_at'=>now()]);
         endAccess(uid());
         $cookieToken='';
         return ['signed_out'=>true];
@@ -209,9 +208,8 @@ function accountAction(string $action,int $id): array {
         check($emp,'Check the employee ID and branch. An administrator must register the employee first.');
         check(is_string($reg['password_hash']??null) && $reg['password_hash']!=='','Registration password missing',409);
         $email=strtolower((string)$reg['work_email']);
-        $ci=['collation'=>['locale'=>'en','strength'=>2]];
-        check(!one('users',['username'=>$reg['username']],$ci),'Username unavailable',409);
-        check(!one('users',['work_email'=>$email],$ci),'That Gmail address is already registered',409);
+        check(!one('users',['username'=>$reg['username']]),'Username unavailable',409);
+        check(!one('users',['work_email'=>$email]),'That Gmail address is already registered',409);
         $userId=add('users',[
             'employee_id'=>$emp['id'],'username'=>$reg['username'],'work_email'=>$email,
             'role_id'=>$reg['requested_role_id'],'branch_id'=>$reg['requested_branch_id'],
@@ -257,7 +255,7 @@ function accountAction(string $action,int $id): array {
             must('branches',['id'=>$data['branch_id'],'active'=>1]);
             change('employees',$target['employee_id'],['branch_id'=>$data['branch_id']]);
         }
-        removeDocs('branch_grants',['user_id'=>$id]);
+        removeRows('branch_grants',['user_id'=>$id]);
     }
     change('users',$id,$data);
     endAccess($id);

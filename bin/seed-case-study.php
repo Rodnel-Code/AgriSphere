@@ -5,89 +5,29 @@ if (PHP_SAPI !== 'cli') exit;
 require __DIR__ . '/../config/database.php';
 require __DIR__ . '/../app/core.php';
 
-$dbName = getenv('AIES_DB') ?: 'agrisphere';
+$dbName = databaseName();
 if ($dbName === 'agrisphere' || !str_contains(strtolower($dbName), 'test')) {
     fwrite(STDERR, "Refusing to seed non-test database '$dbName'. Set AIES_DB=aies_test.\n");
     exit(1);
 }
 
 $db = connect();
-if (one('audit_events', ['action_code' => 'SAMPLE_DATA_SEEDED'], ['projection' => ['id' => 1]])) {
-    fwrite(STDOUT, "Sample company records are already seeded; no changes made.\n");
-    exit(0);
-}
-if (one('audit_events', ['action_code' => 'SAMPLE_DATA_SEEDED'], ['projection' => ['id' => 1]])) {
-    fwrite(STDOUT, "Sample company records are already seeded; no changes made.\n");
-    exit(0);
-}
+$db->beginTransaction();
 
-// 1. Backup existing test database before resetting
-$backupDir = dirname(__DIR__, 3) . '/private/AgriSphere2/backups';
-if (!is_dir($backupDir) && !@mkdir($backupDir, 0770, true)) {
-    $backupDir = sys_get_temp_dir();
+if (one('audit_events', ['action_code' => 'SAMPLE_DATA_SEEDED'])) {
+    $db->rollBack();
+    exit("Sample company records are already seeded. No changes made.\n");
 }
-$backupFile = $backupDir . '/agrisphere_backup_' . $dbName . '_' . gmdate('Ymd_His') . '.json';
-$existingCollections = array_column($db->command(['listCollections' => 1, 'nameOnly' => true]), 'name');
-$snapshot = [];
-foreach ($existingCollections as $col) {
-    if ($col === '_counters') continue;
-    $snapshot[$col] = $db->find($col, []);
-}
-file_put_contents($backupFile, json_encode($snapshot, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
-echo "Backup saved: $backupFile\n";
-
-// 2. Ensure schema collections/indexes exist and reset data repeatably
-$schemaCols = array_keys($db->schema['collections']);
-foreach ($existingCollections as $col) {
-    if ($col === '_counters' || in_array($col, $schemaCols, true)) {
-        $db->command(['delete' => $col, 'deletes' => [['q' => new stdClass(), 'limit' => 0]]]);
+foreach (array_keys(tableColumns()) as $table) {
+    if (!in_array($table, ['roles','permissions','role_permissions'], true) && one($table)) {
+        throw new RuntimeException("Use a fresh test database. Found data in $table.");
     }
-}
-foreach (array_merge(['_counters'], $schemaCols) as $col) {
-    if (!in_array($col, $existingCollections, true)) {
-        $spec = ['create' => $col];
-        if ($col !== '_counters') {
-            $fields = $db->schema['collections'][$col]['fields'];
-            $spec['validator'] = [
-                '$jsonSchema' => [
-                    'bsonType' => 'object',
-                    'required' => array_merge(['id'], array_keys($fields)),
-                    'properties' => ['id' => ['bsonType' => ['int', 'long'], 'minimum' => 1]],
-                ],
-            ];
-        }
-        $db->command($spec);
-    }
-    if ($col === '_counters') continue;
-    $indexes = [];
-    foreach (['id' => true] + $db->schema['collections'][$col]['indexes'] as $fields => $unique) {
-        $idx = ['key' => array_fill_keys(explode(',', $fields), 1), 'name' => str_replace(',', '_', $fields) . '_idx', 'unique' => $unique];
-        if (in_array($fields, ['work_email', 'username', 'employee_no', 'sku', 'serial_no', 'code'], true)) {
-            $idx['collation'] = ['locale' => 'en', 'strength' => 2];
-        }
-        $indexes[] = $idx;
-    }
-    $db->command(['createIndexes' => $col, 'indexes' => $indexes]);
 }
 
 $zone = 'Asia/Manila';
 $today = today();
 $relDate = static fn(int $days): string => gmdate('Y-m-d', strtotime($today . " {$days} days"));
 $relTime = static fn(int $days, string $hhmmss = '08:00:00'): string => $relDate($days) . ' ' . $hhmmss;
-
-// Phase 1: Roles, Permissions, Organization (4 provincial branches, 2 central warehouses, 165 personnel), Catalog
-$db->beginTransaction();
-
-$perms = [];
-foreach ($db->schema['roles'] as $role) {
-    $permissions = $role['permissions'];
-    unset($role['permissions']);
-    $r = add('roles', $role);
-    foreach ($permissions as $code) {
-        $p = $perms[$code] ??= add('permissions', ['code' => $code]);
-        add('role_permissions', ['role_id' => $r, 'permission_id' => $p]);
-    }
-}
 
 $provBranches = [];
 foreach ([
@@ -121,7 +61,7 @@ for ($i = 1; $i <= 165; $i++) {
 $employees = addMany('employees', $empRows);
 
 $adminEmail = getenv('AIES_ADMIN_EMAIL') ?: 'admin@example.test';
-$adminPass = getenv('AIES_ADMIN_PASSWORD') ?: 'AgriSphere-Test-Admin-2026!';
+$adminPass = setting('ADMIN_PASSWORD');
 $adminId = add('users', [
     'employee_id' => $employees[0],
     'username' => 'admin',
@@ -280,10 +220,7 @@ foreach ($ovrIds as $idx => $aid) {
 }
 addMany('work_orders', $woRows);
 
-$db->commit();
-
 // Phase 2: 29 Near-Expiry Batches, 35 Transfers, 42 Urgent Procurement Requests, 780 Monthly Orders (96 pending)
-$db->beginTransaction();
 
 $poId = add('purchase_orders', [
     'code' => 'PO-SEED-001',
@@ -368,7 +305,7 @@ for ($i = 1; $i <= 35; $i++) {
         'product_id' => $productIds[12],
         'batch_id' => $partsBatchId,
         'qty' => '10.000',
-        'state' => 'in_transit',
+        'state' => 'dispatched',
         'requested_by' => $adminId,
         'dispatched_by' => $adminId,
         'dispatched_at' => $relTime(-1, '09:00:00'),
@@ -407,10 +344,7 @@ for ($i = 1; $i <= 780; $i++) {
 }
 addMany('sales_orders', $orderRows);
 
-$db->commit();
-
 // Phase 3: 124 Repair Requests (47 unresolved), 21 Schedule Conflicts (flagged), 32 Quality Complaints
-$db->beginTransaction();
 
 // Create 15 approved leaves for the next 7 days so 21 existing visits can be flagged as conflicting
 $leaveRows = [];
@@ -512,10 +446,10 @@ $summary = [
     'branches' => count(many('branches', ['active' => 1])),
     'personnel' => count(many('employees', ['active' => 1])),
     'mobile_service_units' => count(many('assets', ['asset_type' => 'vehicle', 'active' => 1])),
-    'monthly_orders' => count(many('sales_orders', ['created_at' => ['$gte' => gmdate('Y-m-d H:i:s', time() - 2592000)]])),
-    'orders_pending_fulfillment' => count(many('sales_orders', ['state' => ['$nin' => ['cancelled', 'delivered']]])),
+    'monthly_orders' => count(many('sales_orders', ['created_at' => ['>=' => gmdate('Y-m-d H:i:s', time() - 2592000)]])),
+    'orders_pending_fulfillment' => count(many('sales_orders', ['state' => ['NOT IN' => ['cancelled', 'delivered']]])),
     'urgent_procurement_requests' => count(many('purchase_requests', ['state' => 'open'])),
-    'transfers_awaiting_confirmation' => count(many('transfers', ['state' => ['$ne' => 'received']])),
+    'transfers_awaiting_confirmation' => count(many('transfers', ['state' => ['<>' => 'received']])),
     'batches_nearing_expiration' => count(array_unique(array_map(
         static fn($r) => $r['batch_id'],
         array_filter(many('receipts', ['quality_state' => 'approved']), static function ($r) use ($today, $relDate) {
@@ -523,10 +457,10 @@ $summary = [
             return $b && !empty($b['expiry_on']) && $b['expiry_on'] > $today && $b['expiry_on'] <= $relDate(30);
         })
     ))),
-    'overdue_maintenance_activities' => count(many('assets', ['active' => 1, 'next_due_on' => ['$lt' => $today]])),
+    'overdue_maintenance_activities' => count(many('assets', ['active' => 1, 'next_due_on' => ['<' => $today]])),
     'repair_requests_total' => count(many('tickets')),
-    'repair_requests_unresolved' => count(many('tickets', ['state' => ['$ne' => 'closed']])),
-    'conflicting_technician_schedules' => count(many('visits', ['conflict_flagged' => 1, 'state' => ['$in' => ['assigned', 'started']]])),
+    'repair_requests_unresolved' => count(many('tickets', ['state' => ['<>' => 'closed']])),
+    'conflicting_technician_schedules' => count(many('visits', ['conflict_flagged' => 1, 'state' => ['IN' => ['assigned', 'started']]])),
     'quality_complaints_open' => count(many('complaints', ['state' => 'open'])),
 ];
 echo json_encode($summary, JSON_PRETTY_PRINT) . "\n";

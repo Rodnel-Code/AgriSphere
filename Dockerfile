@@ -1,7 +1,7 @@
 FROM dunglas/frankenphp:1-php8.4 AS base
 WORKDIR /app
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && install-php-extensions bcmath mbstring mongodb
+    && install-php-extensions bcmath mbstring pdo_mysql
 
 FROM base AS dependencies
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -15,7 +15,7 @@ COPY --from=dependencies /app/vendor ./vendor
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY app/ ./app/
 COPY config/database.php ./config/
-COPY database/migrations/mongo.json ./database/migrations/
+COPY database/columns.json ./database/
 COPY resources/home.html ./resources/
 COPY resources/stitch/ ./resources/stitch/
 COPY public/index.php deploy/cron.php ./public/

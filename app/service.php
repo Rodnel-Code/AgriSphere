@@ -12,23 +12,23 @@ function eligible(int $ticket,int $tech,int $vehicle,string $start,string $end,i
     $techFilter=['technician_id'=>$tech];
     $k=one('technicians',['id'=>$tech,'active'=>1]);
     if(!$k||!one('employees',['id'=>$k['employee_id'],'active'=>1,'branch_id'=>branch()])) return false;
-    if(!one('assets',['id'=>$vehicle,'asset_type'=>'vehicle','active'=>1,'branch_id'=>branch(),'next_due_on'=>['$gte'=>max(today(),$last)]])) return false;
-    if(!one('technician_shifts',$techFilter+['branch_id'=>branch(),'starts_at'=>['$lte'=>$start],'ends_at'=>['$gte'=>$end]])) return false;
+    if(!one('assets',['id'=>$vehicle,'asset_type'=>'vehicle','active'=>1,'branch_id'=>branch(),'next_due_on'=>['>='=>max(today(),$last)]])) return false;
+    if(!one('technician_shifts',$techFilter+['branch_id'=>branch(),'starts_at'=>['<='=>$start],'ends_at'=>['>='=>$end]])) return false;
     if(one('attendance',$techFilter+['work_date'=>$date,'status'=>'absent'])) return false;
-    $overlap=['starts_at'=>['$lt'=>$end],'ends_at'=>['$gt'=>$start]];
+    $overlap=['starts_at'=>['<'=>$end],'ends_at'=>['>'=>$start]];
     if(one('leave_periods',$techFilter+$overlap+['state'=>'approved'])) return false;
-    if(one('visits',$overlap+['id'=>['$ne'=>$except],'state'=>['$in'=>['assigned','started']],'$or'=>[$techFilter,['vehicle_id'=>$vehicle]]])) return false;
+    if(one('visits',$overlap+['id'=>['<>'=>$except],'state'=>['IN'=>['assigned','started']],'OR'=>[$techFilter,['vehicle_id'=>$vehicle]]])) return false;
     foreach(many('ticket_skills',['ticket_id'=>$ticket]) as $skill)
-        if(!one('technician_skills',$techFilter+['skill_id'=>$skill['skill_id'],'valid_from'=>['$lte'=>$date],
-            '$or'=>[['valid_until'=>null],['valid_until'=>['$gte'=>$last]]]])) return false;
+        if(!one('technician_skills',$techFilter+['skill_id'=>$skill['skill_id'],'valid_from'=>['<='=>$date],
+            'OR'=>[['valid_until'=>null],['valid_until'=>['>='=>$last]]]])) return false;
     return true;
 }
 function suggest(int $id): array {
     permit('manage');
     $ticket=must('tickets',['id'=>$id,'branch_id'=>branch(),'state'=>'ready']);
     check($ticket['estimated_minutes'],'Set job duration first');
-    $cars=many('assets',['branch_id'=>branch(),'active'=>1,'asset_type'=>'vehicle','next_due_on'=>['$gte'=>today()]],['sort'=>['id'=>1]]);
-    $shifts=many('technician_shifts',['branch_id'=>branch(),'ends_at'=>['$gt'=>now()],'starts_at'=>['$lt'=>gmdate('Y-m-d H:i:s',time()+14*86400)]],['sort'=>['starts_at'=>1]]);
+    $cars=many('assets',['branch_id'=>branch(),'active'=>1,'asset_type'=>'vehicle','next_due_on'=>['>='=>today()]],['sort'=>['id'=>1]]);
+    $shifts=many('technician_shifts',['branch_id'=>branch(),'ends_at'=>['>'=>now()],'starts_at'=>['<'=>gmdate('Y-m-d H:i:s',time()+14*86400)]],['sort'=>['starts_at'=>1]]);
     $best=null; $limit=0;
     foreach($shifts as $shift){
         $from=max(strtotime($shift['starts_at']),(int)(ceil((time()+60)/900)*900));
@@ -56,7 +56,7 @@ function serviceAction(string $action,int $id): array {
         permit('service');
         $d=fields('customer_id:id serial_no problem:long');
         must('customers',['id'=>$d['customer_id'],'active'=>1]);
-        $sale=one('sold_units',['serial_no'=>$d['serial_no']],['collation'=>['locale'=>'en','strength'=>2]]);
+        $sale=one('sold_units',['serial_no'=>$d['serial_no']]);
         if($sale){
             $sale=saleInfo($sale);
             if($sale['customer_id']!==$d['customer_id']||$sale['branch_id']!==$b) $sale=null;
@@ -97,7 +97,7 @@ function serviceAction(string $action,int $id): array {
             $skills=$input['skill_ids']??[];
             check($duration<=1440&&is_array($skills)&&array_is_list($skills)&&count($skills)<=50);
             change('tickets',$id,['estimated_minutes'=>$duration]);
-            removeDocs('ticket_skills',['ticket_id'=>$id]);
+            removeRows('ticket_skills',['ticket_id'=>$id]);
             foreach($skills as $skill){
                 check(is_int($skill)&&$skill>0);
                 add('ticket_skills',['ticket_id'=>$id,'skill_id'=>$skill]);
@@ -164,7 +164,7 @@ function serviceAction(string $action,int $id): array {
                         throw new ApiError('Conflict: Technician is on approved HR leave on '.$date,409);
                     }
                 }
-                foreach(many('visits',['technician_id'=>$techId,'state'=>['$in'=>['assigned','started']],'ticket_id'=>['$ne'=>$id]]) as $vis){
+                foreach(many('visits',['technician_id'=>$techId,'state'=>['IN'=>['assigned','started']],'ticket_id'=>['<>'=>$id]]) as $vis){
                     $vDate=$vis['scheduled_date']??substr($vis['starts_at'],0,10);
                     if($vDate===$date){
                         $visTicket=one('tickets',['id'=>$vis['ticket_id']]);
@@ -175,7 +175,7 @@ function serviceAction(string $action,int $id): array {
                 }
             }
             $visitDate=$date?:today();
-            $existingVisit=one('visits',['ticket_id'=>$id,'state'=>['$in'=>['assigned','started']]],['sort'=>['id'=>-1]]);
+            $existingVisit=one('visits',['ticket_id'=>$id,'state'=>['IN'=>['assigned','started']]],['sort'=>['id'=>-1]]);
             $visitState=$status==='completed'?'completed':($status==='in_repair'?'started':'assigned');
             if($existingVisit){
                 change('visits',$existingVisit['id'],[
@@ -299,7 +299,7 @@ function ensureCaseStudySeeded(int $u): void {
         ['code'=>'CW-N','name'=>'Negros North Central Warehouse','timezone_name'=>'Asia/Manila'],
         ['code'=>'CW-S','name'=>'Negros South Central Warehouse','timezone_name'=>'Asia/Manila'],
     ]);
-    $branchRows=many('branches',['code'=>['$in'=>array_column($branchSpecs,'code')]]);
+    $branchRows=many('branches',['code'=>['IN'=>array_column($branchSpecs,'code')]]);
     $branchByCode=array_column($branchRows,null,'code');$branchInsert=[];
     foreach($branchSpecs as $spec) if(!isset($branchByCode[$spec['code']])) $branchInsert[]=$spec+['active'=>1];
     $newBranchIds=addMany('branches',$branchInsert);
@@ -319,7 +319,7 @@ function ensureCaseStudySeeded(int $u): void {
         ['NEG-LGU-01','Municipality of Murcia Agriculture Office'],
         ['NEG-LGU-02','City of Bago LGU Agri-Extension'],
     ];
-    $existingCustomers=many('customers',['code'=>['$in'=>array_column($customerSpecs,0)]]);
+    $existingCustomers=many('customers',['code'=>['IN'=>array_column($customerSpecs,0)]]);
     $customerByCode=array_column($existingCustomers,null,'code');$newCustomers=[];
     foreach($customerSpecs as [$code,$name]) if(!isset($customerByCode[$code])) $newCustomers[]=['code'=>$code,'name'=>$name,'email'=>strtolower($code).'@example.test','active'=>1];
     $newCustomerIds=addMany('customers',$newCustomers);
@@ -331,7 +331,7 @@ function ensureCaseStudySeeded(int $u): void {
         ['SUP-NEG-02','Negros Crop Nutrition Supply'],
         ['SUP-NEG-03','Philippine Hybrid Seeds Co.'],
     ];
-    $existingSuppliers=many('suppliers',['code'=>['$in'=>array_column($supplierSpecs,0)]]);
+    $existingSuppliers=many('suppliers',['code'=>['IN'=>array_column($supplierSpecs,0)]]);
     $supplierByCode=array_column($existingSuppliers,null,'code');$newSuppliers=[];
     foreach($supplierSpecs as [$code,$name]) if(!isset($supplierByCode[$code])) $newSuppliers[]=['code'=>$code,'name'=>$name,'email'=>strtolower($code).'@example.test','active'=>1];
     $newSupplierIds=addMany('suppliers',$newSuppliers);
@@ -348,7 +348,7 @@ function ensureCaseStudySeeded(int $u): void {
         ['SED-CORN-18','Yellow Hybrid Corn Seed (18kg)','seeds','sack',1,0,0],
         ['PRT-HYD-01','Hydraulic Filter Kit','parts','kit',0,0,6],
     ];
-    $existingProducts=many('products',['sku'=>['$in'=>array_column($productSpecs,0)]]);
+    $existingProducts=many('products',['sku'=>['IN'=>array_column($productSpecs,0)]]);
     $productBySku=array_column($existingProducts,null,'sku');$newProducts=[];
     foreach($productSpecs as [$sku,$name,$cat,$unit,$exp,$ser,$war]) if(!isset($productBySku[$sku])) $newProducts[]=['sku'=>$sku,'name'=>$name,'category'=>$cat,'unit'=>$unit,'expiry_tracked'=>$exp,'serialized'=>$ser,'warranty_months'=>$war,'active'=>1];
     $newProductIds=addMany('products',$newProducts);
@@ -357,13 +357,13 @@ function ensureCaseStudySeeded(int $u): void {
 
     $techNames=['Mateo Reyes','Clara Mendoza','Rafael Villanueva','Elena Torres','Diego Castro','Sofia Navarro','Andres Ramos','Lucia Bautista','Gabriel Salazar','Isabel Aquino','Tomas Morales','Carmen Cruz','Marco Diaz','Teresa Lim','Lucas Tan'];
     $empNos=array_map(fn($i)=>sprintf('EMP-NEG-%03d',$i+1),range(0,14));
-    $employeeByNo=array_column(many('employees',['employee_no'=>['$in'=>$empNos]]),null,'employee_no');
+    $employeeByNo=array_column(many('employees',['employee_no'=>['IN'=>$empNos]]),null,'employee_no');
     $employeeRows=[];
     foreach($empNos as $i=>$empNo) if(!isset($employeeByNo[$empNo])) $employeeRows[]=['employee_no'=>$empNo,'full_name'=>$techNames[$i],'branch_id'=>$branchIds[$i%4],'active'=>1];
     $newEmployeeIds=addMany('employees',$employeeRows);
     foreach($employeeRows as $i=>$row) $employeeByNo[$row['employee_no']]=['id'=>$newEmployeeIds[$i]];
     $employeeIds=array_map(fn($no)=>$employeeByNo[$no]['id'],$empNos);
-    $technicianRows=many('technicians',['employee_id'=>['$in'=>$employeeIds]]);
+    $technicianRows=many('technicians',['employee_id'=>['IN'=>$employeeIds]]);
     $techByEmployee=array_column($technicianRows,null,'employee_id');$newTechnicians=[];$newTechEmployees=[];
     foreach($employeeIds as $employeeId){
         if(isset($techByEmployee[$employeeId])){
@@ -385,7 +385,7 @@ function ensureCaseStudySeeded(int $u): void {
     addMany('leave_periods',$leaveRows);
 
     // 7. Asset Maintenance: 18 overdue activities
-    if(!one('assets',['next_due_on'=>['$lt'=>$today],'active'=>1])){
+    if(!one('assets',['next_due_on'=>['<'=>$today],'active'=>1])){
         for($i=1;$i<=6;$i++){
             if(!one('assets',['code'=>sprintf('MSU-%02d',$i)])){
                 add('assets',['code'=>sprintf('MSU-%02d',$i),'name'=>sprintf('Mobile Service Unit %02d',$i),'branch_id'=>$branchIds[($i-1)%4],'asset_type'=>'vehicle','interval_days'=>90,'last_service_on'=>$relDate(-45),'next_due_on'=>$relDate(45),'active'=>1]);

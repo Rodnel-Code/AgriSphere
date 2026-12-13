@@ -2,13 +2,10 @@
 
 The repository uses the [Vercel Container preset](https://vercel.com/changelog/deploy-a-container-from-a-plain-dockerfile) with [FrankenPHP](https://vercel.com/kb/guide/deploy-php-on-vercel-with-docker). Vercel builds the root Dockerfile. Caddy serves the app from /app/public. PHP handles /index.php and the protected maintenance route. Static files stay under /assets. XAMPP still uses public/index.php directly.
 
-## 1. Prepare MongoDB
+## 1. Prepare MySQL
 
-Use a MongoDB Atlas cluster or another reachable replica set that supports transactions. Choose a Vercel function region close to the cluster. Configure the [Atlas network access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/) for your deployment's outbound addresses. Your laptop's IP only covers local access. [Vercel Static IPs](https://vercel.com/docs/networking/static-ips) are a paid option on Pro and Enterprise. If your plan lacks stable egress, arrange a supported network path before using production data.
+Use a reachable MySQL host with a restricted application account. Localhost in a container refers to that container. Configure the database environment variables in both the service and your setup shell. For an existing installation run php bin/check.php and retain the recovery key.
 
-Run the following from the project root with the intended database name and URI configured in your shell. The local XAMPP URI file also works for local CLI commands. The container cannot read files from your PC.
-
-- **Existing AgriSphere database**. Run `php bin/check.php` and confirm zero missing collections. Keep the same database name and recovery key. Skip initialization. A deployment does not copy local MongoDB records into Atlas.
 - **New empty database**. Use `php bin/migrate.php` once with setup privileges. Run `php bin/check.php` again. Set AIES_ADMIN_EMAIL and AIES_ADMIN_PASSWORD in the local shell, run `php bin/admin.php` once, then unset both. Use a unique passphrase of at least 15 characters. Keep these bootstrap values out of Vercel.
 
 Use a runtime database account limited to the application database. See the [installation instructions](../README.md#installation) for permissions. Use a separate database and key for previews.
@@ -23,7 +20,8 @@ Enter these in Vercel project settings for Production. The .env.example file lis
 
 | Name | Value |
 | --- | --- |
-| AIES_MONGODB_URI | Atlas driver URI with database credentials and any special characters in the credentials URL-encoded |
+| AIES_DB_HOST, AIES_DB_PORT | MySQL host and port |
+| AIES_DB_USER, AIES_DB_PASSWORD | Application database credentials |
 | AIES_DB | Existing database name, default agrisphere |
 | AIES_KEY | Existing recovery key, or a permanent random value for a new database |
 | CRON_SECRET | Independent random value for Vercel maintenance requests |

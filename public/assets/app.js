@@ -1475,6 +1475,65 @@ async function assignment(ticket) {
     ),
   );
 }
+function schedulingQueue(panel, hr, manage, visits) {
+  panel.replaceChildren();
+  const conflicts = visits.filter((visit) => visit.conflict_flagged);
+  if (conflicts.length) {
+    const alert = el('details', '', 'schedule-alert');
+    alert.append(el('summary', 'Schedule conflicts (' + conflicts.length + ')'));
+    for (const visit of conflicts)
+      alert.append(el('p', [visit.ticket, visit.starts_at + ' UTC', visit.conflict_reason].filter(Boolean).join(' · ')));
+    panel.append(alert);
+  }
+  if (hr) {
+    if (!conflicts.length) panel.append(el('p', 'No schedule conflicts.'));
+    return;
+  }
+
+  const overdue = arr('assets').filter((a) => a.flag === 'overdue' && a.asset_type === 'vehicle');
+  if (overdue.length) {
+    const maintenance = el('div', '', 'schedule-maintenance');
+    maintenance.append(el('strong', 'Overdue vehicle maintenance (' + overdue.length + ')'),
+      el('span', overdue.map((a) => a.code).join(', ')), btn('Open maintenance', () => render('09')));
+    panel.append(maintenance);
+  }
+
+  const tickets = arr('tickets').filter((ticket) => ticket.state === 'ready');
+  const heading = el('h2', 'Awaiting Technician Assignment');
+  heading.append(el('span', String(tickets.length)));
+  panel.append(heading);
+  if (!tickets.length) {
+    panel.append(el('p', 'No repairs waiting for assignment.'));
+    return;
+  }
+
+  const grid = el('div', '', 'schedule-grid');
+  for (const ticket of tickets) {
+    const card = btn('', () => {
+      if (manage) return assignment(ticket);
+      popup(ticket.code, el('p', [ticket.customer, ticket.branch].filter(Boolean).join(' · ')),
+        el('p', ticket.equipment_model || ticket.serial_no), el('p', ticket.problem));
+    }, 'schedule-card');
+    card.append(el('strong', ticket.customer || ticket.branch || 'Repair request'),
+      el('span', ticket.equipment_model || ticket.problem || ticket.serial_no, 'schedule-description'),
+      el('code', ticket.code), el('span', manage ? 'Assign technician →' : 'View details →', 'schedule-link'));
+    grid.append(card);
+  }
+  panel.append(grid);
+  if (tickets.length > 6) {
+    const toggle = btn('', () => display(!expanded));
+    let expanded = false;
+    function display(all) {
+      expanded = all;
+      Array.from(grid.children).slice(6).forEach((card) => card.hidden = !all);
+      toggle.textContent = all ? 'Show fewer' : 'Show all ' + tickets.length + ' tickets';
+      toggle.setAttribute('aria-expanded', String(all));
+    }
+    display(false);
+    panel.append(toggle);
+  }
+}
+
 async function schedule() {
   if (can('audit')) return summary();
   const hr = can('hr'),
@@ -1486,19 +1545,8 @@ async function schedule() {
   const v = arr('visits');
   if (!field) {
     await load('technicians skills attendance technician_skills leave_periods technician_shifts');
-    const warning = $('#tabAssignment>div>div');
-    warning.replaceChildren();
-    if (!hr) {
-      await load('tickets assets');
-      for (const x of arr('tickets').filter((x) => x.state === 'ready'))
-        warning.append(manage ? btn('Assign ' + x.code, () => assignment(x)) : el('span', x.code));
-      for (const a of arr('assets').filter((x) => x.flag === 'overdue' && x.asset_type === 'vehicle'))
-        warning.append(btn(a.code + ' overdue · Open maintenance', () => render('09')));
-    }
-    const conflicts = v.filter((x) => x.conflict_flagged).length;
-    if (conflicts)
-      warning.append(el('span', conflicts + ' schedule conflict(s) flagged for resolution', 'badge-pill badge-warranty-unverified'));
-    if (!warning.children.length) warning.append('No pending assignments.');
+    if (!hr) await load('tickets assets');
+    schedulingQueue($('#scheduleQueue'), hr, manage, v);
     table(
       0,
       arr('technicians').map((t) => {

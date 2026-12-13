@@ -79,7 +79,7 @@ function reorder(int $product): void {
     $avail='0';
     foreach(stockRows($b,$product) as $row) $avail=bcadd($avail,$row['available'],3);
     if($avail>$p['reorder_point']) return;
-    $covered=totalQty('purchase_requests',['branch_id'=>$b,'product_id'=>$product,'state'=>['$in'=>['open','ordered']]]);
+    $covered=totalQty('purchase_requests',['branch_id'=>$b,'product_id'=>$product,'state'=>['IN'=>['open','ordered']]]);
     $qty=bcsub(bcsub($p['target_qty'],$avail,3),$covered,3);
     if($qty>0) add('purchase_requests',['code'=>codeFor('REQ'),'product_id'=>$product,'branch_id'=>$b,'reason'=>'reorder','qty'=>$qty,'state'=>'open']);
 }

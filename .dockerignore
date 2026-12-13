@@ -8,7 +8,7 @@
 !bin/check-runtime.php
 !deploy/cron.php
 !config/database.php
-!database/migrations/mongo.json
+!database/columns.json
 !resources/home.html
 !resources/stitch/*.html
 !public/index.php

@@ -2,7 +2,7 @@
 
 Basis • [AgriSphere Editorial Dashboard](https://stitch.withgoogle.com/projects/2360373283256227812), 26 desktop designs, and 4.5 NI.docx, objectives SO-001–007, features F-001–008 and proposed swimlane. No separate screenshots accompanied the request. Screen references below come from the exported Stitch markup. The designs describe intended behavior, not working integrations. Sample names, dates, quantities, branch counts, notification badges and identifiers are illustrative.
 
-Use the document for business rules and Stitch for controls. This describes the full target. The academic prototype may deliver a subset, with simulations explicitly identified. See [relational definitions](schema.sql) and [project layout](architecture.md). Proposed actions fill gaps where a workflow cannot finish with the visible controls alone.
+Use the document for business rules and Stitch for controls. This describes the full target. The academic prototype may deliver a subset, with simulations explicitly identified. See [relational definitions](../database.sql) and [project layout](architecture.md). Proposed actions fill gaps where a workflow cannot finish with the visible controls alone.
 
 ## Entry, recovery and account lifecycle • F-008
 

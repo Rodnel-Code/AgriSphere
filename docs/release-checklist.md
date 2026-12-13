@@ -4,12 +4,11 @@ Record the build, tester, date, browser and pass/fail evidence for each group. U
 
 ## 1. Isolated local installation
 
-- [ ] Install PHP 8.2 with mongodb 2.x, BCMath, mbstring and Argon2id, Chrome and Node 22+. Run `php -m` and `php -r "print_r(password_algos());"`. Use a MongoDB replica set with transactions or a dedicated disposable Atlas project.
-- [ ] From the project root prepare an **empty disposable** database. Set AIES_MONGODB_URI explicitly in both shells. An unset value falls back to the configured private Atlas file. Do not run fixtures against your normal database.
-- [ ] Example for an already initialized local replica set called aies on port 37149. Use the same environment in the server and test shells. Generate a separate test passphrase and stable key, then substitute them below locally.
+- [ ] Install PHP 8.2 with pdo_mysql, BCMath, mbstring and Argon2id, Chrome and Node 22+. Run `php -m` and `php -r "print_r(password_algos());"`. Use an isolated local MySQL or MariaDB server.
+- [ ] From the project root prepare an **empty disposable** database. Set AIES_DB in both shells. Do not run fixtures against your normal database.
+- [ ] Use the same environment in the server and test shells. Generate a separate test passphrase and stable key, then substitute them below locally.
 
 ```powershell
-$env:AIES_MONGODB_URI='mongodb://127.0.0.1:37149/?replicaSet=aies'
 $env:AIES_DB='aies_test'
 $env:AIES_ADMIN_EMAIL='admin@example.test'
 $env:AIES_ADMIN_PASSWORD='<unique disposable passphrase of 15+ characters>'
@@ -17,7 +16,7 @@ $env:AIES_KEY='<random test secret at least 32 bytes>'
 $env:AIES_SECURE='0'
 ```
 
-- [ ] Run `php bin/migrate.php` once, then `php bin/check.php` and confirm zero missing collections. Run `php bin/admin.php` once. Confirm that port 18491 is free. Start `php -S 127.0.0.1:18491 -t public` in the first shell.
+- [ ] Run `php bin/migrate.php` once, then `php bin/check.php` and confirm 52 verified tables. Run `php bin/admin.php` once. Confirm that port 18491 is free. Start `php -S 127.0.0.1:18491 -t public` in the first shell.
 - [ ] In the second shell run `node tests/flows.mjs` **once per fresh installation**. It creates and changes records. Expect 185 HTTP checks. Run `npm install --no-save --package-lock=false playwright`, then `node tests/navigation.cjs` using the same fixtures. The browser runner expects Chrome. Run `php bin/scheduled.php` twice and check for duplicate notifications and work orders.
 - [ ] For manual checks open http://127.0.0.1:18491/. Use separate browser profiles per role. The fixture usernames are admin and staff_ followed by the role code from tests/navigation.cjs. Sales has an extra x appended to its test password after recovery. Use new unique records for repeat testing.
 
@@ -48,7 +47,7 @@ $env:AIES_SECURE='0'
 
 - [ ] Freeze the reviewed build. Save the previous release, take a database backup and restore it in staging. Record recovery time and data checks. Resolve failed acceptance tests before cutover.
 - [ ] Install the PHP requirements on the host. Serve only the public directory through HTTPS. Include app, resources, database, config and bin outside the web root. Preserve local font licenses. Do not publish the project directory, private files, test fixtures or development server.
-- [ ] Configure AIES_MONGODB_URI, AIES_DB and AIES_KEY for the web service and scheduled CLI process. Keep the recovery key stable across releases. Use separate migration and runtime accounts with only necessary database permissions. Rotate previously shared credentials. Restrict network access to deployment hosts. Remove AIES_SECURE=0 and disable displayed PHP errors.
-- [ ] Run `php bin/check.php`. For a **new** database only, run the initializer and bootstrap administrator once as described in README.md. Skip both on the existing initialized Atlas installation. Clear bootstrap variables and securely remove any consumed temporary-password file. No SQL migration is needed.
+- [ ] Configure AIES_DB_HOST, AIES_DB_PORT, AIES_DB_USER, AIES_DB_PASSWORD, AIES_DB and AIES_KEY for the web service and scheduled CLI process. Keep the recovery key stable across releases. Use separate migration and runtime accounts with only necessary database permissions. Rotate previously shared credentials. Restrict network access to deployment hosts. Remove AIES_SECURE=0 and disable displayed PHP errors.
+- [ ] Run `php bin/check.php`. For a **new** database only, run the initializer and bootstrap administrator once as described in README.md. Skip both on the existing initialized installation. Clear bootstrap variables and securely remove any consumed temporary-password file.
 - [ ] Configure PHP mail and verify delivery with a controlled mailbox. Schedule `php bin/scheduled.php` daily with nonoverlapping runs. Capture failures privately. Verify HTTPS sign-in, redirects, mobile menu, session expiry, dashboard, a permitted read, and audit logging using designated acceptance accounts.
 - [ ] Monitor errors, mail failures, transaction conflicts and scheduled jobs. If a release fails, stop writes and jobs, restore the compatible previous application, reconcile new writes before any database restoration, repeat smoke tests and resume jobs.

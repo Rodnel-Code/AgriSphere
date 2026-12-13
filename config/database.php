@@ -10,16 +10,28 @@ function setting(string $name): string {
     if (!$value) throw new RuntimeException("Missing AIES_$name");
     return $value;
 }
-require_once __DIR__.'/../app/MongoStore.php';
+require_once __DIR__.'/../app/SqlStore.php';
 
-function connect(): MongoStore {
-    $name=getenv('AIES_DB') ?: 'agrisphere';
-    if(!preg_match('/^[a-zA-Z0-9_]+$/D',$name)) throw new RuntimeException('Invalid database name');
-    $uri=getenv('AIES_MONGODB_URI');
-    if(!$uri){
-        $path=getenv('AIES_MONGODB_FILE') ?: dirname(__DIR__,3).'/private/AgriSphere2/mongodb.uri';
-        $uri=is_file($path)?trim(file_get_contents($path)):'';
-    }
-    if(!preg_match('~^mongodb(\\+srv)?://~',$uri)) throw new RuntimeException('Configure AIES_MONGODB_URI');
-    return new MongoStore($uri,$name);
+function databaseName(): string {
+    $name = getenv('AIES_DB') ?: 'agrisphere';
+    if (!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $name)) throw new RuntimeException('Invalid database name');
+    return $name;
+}
+
+function connect(bool $selectDatabase = true): PDO {
+    $host = getenv('AIES_DB_HOST') ?: 'localhost';
+    $port = (int)(getenv('AIES_DB_PORT') ?: 3306);
+    $dsn = "mysql:host=$host;port=$port;charset=utf8mb4";
+    if ($selectDatabase) $dsn .= ';dbname='.databaseName();
+    $pdo = new PDO($dsn, getenv('AIES_DB_USER') ?: 'root', (string)getenv('AIES_DB_PASSWORD'), [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+        PDO::MYSQL_ATTR_FOUND_ROWS => true,
+        PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
+    ]);
+    // Protect read-then-write operations such as stock reservations.
+    $pdo->exec("SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+    $pdo->exec("SET time_zone = '+00:00'");
+    return $pdo;
 }

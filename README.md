@@ -1,24 +1,40 @@
 # AgriSphere Integrated Enterprise System
 
-Open [AgriSphere on XAMPP](http://localhost/AgriSphere2/public/) with Apache running, or follow the [Vercel deployment guide](docs/vercel.md). The application uses the 27 templates in `resources/stitch`, the compiled Tailwind theme, locally hosted fonts and the JavaScript module in `public/assets`. No Node process is required at runtime.
+Open [AgriSphere on XAMPP](http://localhost/AgriSphere2%20-%20Copy/public/) with Apache running, or follow the [Vercel deployment guide](docs/vercel.md). The application uses the 27 templates in `resources/stitch`, the compiled Tailwind theme, locally hosted fonts and the JavaScript module in `public/assets`. No Node process is required at runtime.
 
 For first access, sign in with the administrator credentials. If using a temporary password, enter it again as the current password, select a new passphrase, sign in again and save the five recovery codes. Under Administration & Audit → Reference Data, create employee records before users register. Administrators can also provision users directly. Populate products, suppliers and customers before creating orders.
 
-The XAMPP recovery verifier uses AIES_KEY or the private `recovery.key` alongside the default URI file. Keep that key stable. The session endpoint restores unfinished first-login and password-change screens. The bundle endpoint reads multiple resources with each resource's existing access checks.
+The XAMPP recovery verifier uses AIES_KEY or the private `recovery.key` in C:\xampp\private\AgriSphere2. Keep that key stable. The session endpoint restores unfinished first-login and password-change screens. The bundle endpoint reads multiple resources with each resource's existing access checks.
 
-PHP 8.2 with the native MongoDB extension 2.x, mbstring, BCMath and Argon2id. Use MongoDB Atlas or a replica set with transactions. PHP serves JSON from public/index.php.
+PHP 8.2+ requires pdo_mysql, mbstring, BCMath, OpenSSL and Argon2id. Use XAMPP MariaDB 10.4 or MySQL 8.0.16+ with InnoDB. Run `composer install` if vendor is missing.
 
 ## Installation
 
-1. Configure AIES_MONGODB_URI privately for both CLI and Apache. Alternatively store one URI line in the file named by AIES_MONGODB_FILE. The local XAMPP default is C:\xampp\private\AgriSphere2\mongodb.uri outside the web root. Restrict access to the local application and operator. Use the Atlas database user's connection string, URL-encoding special characters in credentials. Set AIES_DB to the target database name (default agrisphere). Configure an independent, persistent AIES_KEY of at least 32 random bytes for code verification. Never commit these values.
-2. Run `php bin/check.php` to confirm connectivity. Use `php bin/migrate.php` once on a fresh target with collection and index creation privileges. The initializer creates 51 business collections, request_limits and _counters and seeds permissions and roles. It refuses populated application collections. Database definitions are in database/migrations/mongo.json. The SQL migration and previous planning documents are historical references. There is no automatic import of legacy data.
-3. Use a runtime account limited to the application database. Limit audit_events to find and insert privileges when provisioning the runtime account. In the CLI environment set AIES_ADMIN_EMAIL and AIES_ADMIN_PASSWORD, then run `php bin/admin.php` once on a new installation. Remove those two variables afterward. This creates HQ in Asia/Singapore and username admin.
-4. Serve only public/ with HTTPS. For isolated local HTTP tests only, set AIES_SECURE=0 and use `php -S 127.0.0.1:8000 -t public`. Start with GET /index.php?r=options. Configure Gmail SMTP via `bin/setup-gmail.ps1` (or `AIES_GMAIL_APP_PASSWORD`) and optionally `AIES_LOGIN_URL` (HTTPS) for account emails. Check `*_MAIL_FAILED` audit events if delivery fails.
+1. Start Apache and MySQL in XAMPP. Open [phpMyAdmin](http://localhost/phpmyadmin/), choose Import at server level, select [database.sql](database.sql) and click Import. Use a fresh installation only. The script creates and selects agrisphere and seeds roles, permissions and grants. Use `php bin/migrate.php` as a CLI alternative on a fresh database. Run only one installer. Existing external records are outside the import.
+2. Run `php bin/check-runtime.php` and `php bin/check.php` from the project root. Expect 52 tables, 12 roles, 13 permissions and 20 grants. Local defaults are localhost, port 3306, database agrisphere, user root and an empty password. To override, set AIES_DB_HOST, AIES_DB_PORT, AIES_DB, AIES_DB_USER and AIES_DB_PASSWORD in both CLI and web environments. The .env.example file is documentation only. Use restricted credentials outside local development.
+3. Set a persistent AIES_KEY of at least 32 random bytes or use the existing private recovery.key. In PowerShell, bootstrap a new installation once and start a loopback HTTP server as follows. Keep the key stable across restarts. For Apache configure the same variables in its local virtual host with public/ as the document root. Use HTTPS and secure cookies for deployment.
+
+```powershell
+# Only when a recovery key has not already been configured
+$env:AIES_KEY = php -r "echo bin2hex(random_bytes(32));"
+[Environment]::SetEnvironmentVariable('AIES_KEY',$env:AIES_KEY,'User')
+
+$env:AIES_ADMIN_EMAIL = Read-Host 'Administrator email'
+$env:AIES_ADMIN_PASSWORD = [Net.NetworkCredential]::new('',(Read-Host 'Passphrase of 15+ characters' -AsSecureString)).Password
+php bin/admin.php
+Remove-Item Env:AIES_ADMIN_PASSWORD, Env:AIES_ADMIN_EMAIL
+$env:AIES_SECURE = '0'
+$env:AIES_SAMPLE_DATA = '0'
+php -S 127.0.0.1:8000 -t public
+```
+
+4. Open [options](http://127.0.0.1:8000/index.php?r=options) to check JSON, then [sign in](http://127.0.0.1:8000/) as admin. The bootstrap creates HQ and the administrator. Set AIES_SAMPLE_DATA=0 to keep business tables empty. The original dashboard automatically adds sample records when this flag is unset outside aies_test. For a separate populated test installation, use an empty database named aies_case_test, run the CLI installer, then run `php bin/seed-case-study.php` with AIES_ADMIN_PASSWORD set in place of the admin bootstrap. Configure optional email via bin/setup-gmail.ps1 and AIES_LOGIN_URL.
+
 5. Schedule `php bin/scheduled.php` daily against the same database. It opens upcoming work orders, sends expiry notices, checks reorder points, expires idle sessions and removes old request counters.
 
 ## Data model
 
-MongoDB documents retain numeric IDs to preserve API compatibility. Each request runs in a snapshot transaction. The native driver uses majority writes and per-collection counters. Quantities use fixed-precision decimal strings and BCMath. Dates are ISO calendar strings and timestamps are UTC text. The store validates required fields and reference IDs. Unique indexes protect identifiers. Mutations of audit records are denied by the application. Refer to the Atlas permission guidance above for enforcement outside PHP.
+Each API request uses a serializable InnoDB transaction. Tables use numeric AUTO_INCREMENT keys, foreign keys, unique indexes and checks. PDO preserves fixed-point quantities as decimal strings and decodes JSON logbooks. Timestamps use UTC and calendar dates use the branch timezone. Audit triggers prevent edits and deletion. See [the database map](docs/database-map.md).
 
 Some screens join related documents in PHP and load matching rows before pagination. For large deployments move these reads and dashboard totals into indexed aggregation pipelines and benchmark transaction duration. A 409 can indicate a concurrent write. Refresh affected records before resubmitting.
 
@@ -68,7 +84,7 @@ Use GET for list/detail, POST to create, PATCH with id for partial updates. DELE
 | leave_periods | technician_id, starts_at, ends_at, state (approved or cancelled) |
 | technician_skills | technician_id, skill_id, valid_from, valid_until?, renewal_on? |
 
-Other GET resources include roles, users, registrations, reset_requests, audit_events, stock, sales_orders, sales_lines, reservations, shipments, sold_units, transfers, stock_movements, purchase_requests, purchase_orders, purchase_lines, receipts, inspections, supplier_returns, complaints, nonconformances, tickets, ticket_history, ticket_skills, warranty_decisions, visits, service_reports and work_orders. Role and branch rules are enforced on the server in app/resources.php and app/auth.php. MongoStore checks linked records and quantity rules. This design uses application-level row filtering.
+Other GET resources include roles, users, registrations, reset_requests, audit_events, stock, sales_orders, sales_lines, reservations, shipments, sold_units, transfers, stock_movements, purchase_requests, purchase_orders, purchase_lines, receipts, inspections, supplier_returns, complaints, nonconformances, tickets, ticket_history, ticket_skills, warranty_decisions, visits, service_reports and work_orders. Role and branch rules are enforced on the server in app/resources.php and app/auth.php. InnoDB enforces relationships and quantity checks. This design uses application-level row filtering.
 
 ## Workflow commands (POST)
 

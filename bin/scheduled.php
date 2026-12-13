@@ -7,8 +7,8 @@ require __DIR__.'/../app/operations.php';
 $db=connect();
 $resource='scheduled';
 $db->beginTransaction();
-removeDocs('request_limits',['expires_at'=>['$lt'=>now()]]);
-modify('user_sessions',['expires_at'=>['$lte'=>now()],'ended_at'=>null],['ended_at'=>now()]);
+removeRows('request_limits',['expires_at'=>['<'=>now()]]);
+modify('user_sessions',['expires_at'=>['<='=>now()],'ended_at'=>null],['ended_at'=>now()]);
 $db->commit();
 foreach(many('branches',['active'=>1]) as $branch){
     $scope=$branch['id'];
@@ -16,7 +16,7 @@ foreach(many('branches',['active'=>1]) as $branch){
     $day=today();
     $db->beginTransaction();
     try {
-        foreach(many('assets',['active'=>1,'branch_id'=>$scope,'next_due_on'=>['$lte'=>gmdate('Y-m-d',strtotime($day.' +7 days'))]]) as $asset){
+        foreach(many('assets',['active'=>1,'branch_id'=>$scope,'next_due_on'=>['<='=>gmdate('Y-m-d',strtotime($day.' +7 days'))]]) as $asset){
             if(one('work_orders',['asset_id'=>$asset['id'],'due_on'=>$asset['next_due_on']])) continue;
             $id=add('work_orders',['code'=>codeFor('WO'),'state'=>'open','asset_id'=>$asset['id'],'due_on'=>$asset['next_due_on']]);
             alert('maintain','Maintenance due',$asset['code'],'SCR-09',$id);

@@ -58,7 +58,7 @@ function alert(string $permission,string $title,string $message,string $screen,i
     $b=$location??branch();
     $p=must('permissions',['code'=>$permission]);
     $roles=array_column(many('role_permissions',['permission_id'=>$p['id']]),'role_id');
-    foreach(many('users',['role_id'=>['$in'=>$roles],'state'=>'active']) as $recipient){
+    foreach(many('users',['role_id'=>['IN'=>$roles],'state'=>'active']) as $recipient){
         if($recipient['branch_id']===$b||$permission==='admin')
             add('notifications',compact('title','message','screen')+['user_id'=>$recipient['id'],'branch_id'=>$b,'record_key'=>(string)$key]);
     }
