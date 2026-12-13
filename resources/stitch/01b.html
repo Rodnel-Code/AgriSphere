@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>· AIES Set New Password</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-limestone text-on-limestone font-body antialiased selection:bg-sprout-tint selection:text-on-sprout-tint">
+  <div class="min-h-[1024px] flex flex-col bg-limestone text-on-limestone" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="bg-moss-olive text-on-moss-olive border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 bg-sprout-tint text-on-sprout-tint rounded flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">eco</span>
+          </span>
+          <span class="font-headline text-headline-md tracking-tight text-on-moss-olive" data-design-text-token="headline-md">AgriSphere AIES</span>
+        </div>
+        
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col items-center justify-center px-page-margin py-section">
+      <div class="w-full max-w-[480px] flex flex-col gap-gutter-lg">
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-xl flex flex-col gap-gutter-lg" aria-labelledby="setPwdHeading">
+          <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+            
+            <h1 id="setPwdHeading" class="font-display text-display-lg uppercase text-on-limestone" data-design-text-token="display-lg">
+              Set New Password
+            </h1>
+            <p id="entryHint" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">After saving your new password, sign in again.</p>
+          </div>
+
+          <div id="pwdBanner" hidden="" role="alert" class="p-gutter-md border rounded flex items-start gap-gutter-sm">
+            <span id="pwdBannerIcon" class="material-symbols-outlined text-[18px] mt-0.5">error</span>
+            <span id="pwdBannerText" class="font-body text-body-sm" data-design-text-token="body-sm"></span>
+          </div>
+
+          <form id="setPwdForm" novalidate="" class="flex flex-col gap-gutter-md">
+            <!-- Current password (required when opened from Frame 3 user menu) -->
+            <div id="currentPwdGroup" hidden="" class="flex flex-col gap-gutter-xs">
+              <label for="currentPwd" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                Current password <span class="text-light-error" aria-hidden="true">*</span>
+              </label>
+              <div class="relative"><input id="currentPwd" type="password" placeholder="Enter current password" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone focus:border-deep-moss focus:ring-0"><button type="button" id="toggle-currentPwd" aria-label="Toggle password visibility" class="pwd-toggle absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-light-on-surface-variant hover:text-deep-moss"><span class="material-symbols-outlined text-[18px]">visibility</span></button></div>
+              <span id="errCurrentPwd" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Enter your current password.</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="newPwd" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                New password <span class="text-light-error" aria-hidden="true">*</span>
+              </label>
+              <div class="relative"><input id="newPwd" type="password" placeholder="Enter new password" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone focus:border-deep-moss focus:ring-0"><button type="button" id="toggle-newPwd" aria-label="Toggle password visibility" class="pwd-toggle absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-light-on-surface-variant hover:text-deep-moss"><span class="material-symbols-outlined text-[18px]">visibility</span></button></div>
+              <span id="errNewPwd" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Password must meet all rules below and differ from temporary password.</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="confirmNewPwd" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                Confirm password <span class="text-light-error" aria-hidden="true">*</span>
+              </label>
+              <div class="relative"><input id="confirmNewPwd" type="password" placeholder="Re-enter new password" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone focus:border-deep-moss focus:ring-0"><button type="button" id="toggle-confirmNewPwd" aria-label="Toggle password visibility" class="pwd-toggle absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-light-on-surface-variant hover:text-deep-moss"><span class="material-symbols-outlined text-[18px]">visibility</span></button></div>
+              <span id="errConfirmNewPwd" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Passwords do not match.</span>
+            </div>
+
+            <!-- Password Rules Box -->
+            <div class="p-gutter-md bg-light-surface-container-low border border-light-outline-variant rounded flex flex-col gap-gutter-xs">
+              <span class="font-mono text-mono-md uppercase text-light-on-surface-variant" data-design-text-token="mono-md">Password Rules</span>
+              <p class="font-body text-body-sm text-on-limestone text-pretty" data-design-text-token="body-sm">
+                At least 15 characters. A passphrase with spaces is allowed. Common passwords are not accepted.
+              </p>
+            </div>
+
+                        <button type="submit" id="savePwdBtn" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 bg-deep-moss text-on-deep-moss hover:bg-moss-olive disabled:opacity-60 rounded font-label text-label-lg transition-colors duration-[120ms] ease-out">
+              <span class="material-symbols-outlined text-[18px]">save</span>
+              <span id="savePwdLabel" data-design-text-token="label-lg">Save Password</span>
+            </button>
+          </form>
+          <div class="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <a href="#" id="backFrom1BLink" class="inline-flex items-center gap-1.5 font-label text-label-lg text-deep-moss hover:underline transition-colors duration-[120ms] ease-out" data-design-text-token="label-lg">
+              <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+              <span id="backFrom1BText">Back to Login</span>
+            </a>
+            <a href="#" id="backToDashboardLink" hidden="" class="inline-flex items-center gap-1.5 font-label text-label-lg text-deep-moss hover:underline transition-colors duration-[120ms] ease-out" data-design-text-token="label-lg">
+              <span class="material-symbols-outlined text-[16px]">dashboard</span>
+              <span id="backToDashboardText">Back to Dashboard</span>
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    
+  </div>
+
+  
+
+
+
+</body></html>

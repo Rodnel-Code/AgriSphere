@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>· Dashboard (Maintenance)</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-limestone text-on-limestone font-body antialiased selection:bg-sprout-tint selection:text-on-sprout-tint">
+  <div class="min-h-[1024px] flex flex-col bg-limestone text-on-limestone" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="sticky top-0 z-30 bg-limestone border-b border-light-outline-variant">
+      <div class="px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-md">
+          <span class="w-7 h-7 bg-moss-olive text-on-moss-olive rounded flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">eco</span></span>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span class="font-headline text-headline-md tracking-tight text-deep-moss" data-design-text-token="headline-md">AgriSphere AIES</span>
+            
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-md"></div>
+      </div>
+    </header>
+
+    <div class="flex-1 flex flex-col md:flex-row">
+      <aside class="w-full md:w-80 shrink-0 bg-light-surface-container-low border-b md:border-b-0 md:border-r border-light-outline-variant flex flex-col justify-between">
+        <div class="p-gutter-md flex flex-col gap-gutter-md">
+          
+          <nav aria-label="AIES Modules" class="flex flex-col gap-1">
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-2.5 bg-deep-moss text-on-deep-moss rounded font-label text-label-lg">
+              <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px]">dashboard</span><span data-design-text-token="label-lg">Dashboard</span></span>
+              
+            </a>
+            <a href="#" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-2.5 text-on-limestone hover:bg-light-surface-container-lowest rounded font-label text-label-lg">
+              <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px]">agriculture</span><span data-design-text-token="label-lg">Asset Maintenance</span></span>
+              
+            </a>
+          </nav>
+        </div>
+        <div class="p-gutter-md border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <span class="font-mono text-mono-md uppercase text-light-on-surface-variant" data-design-text-token="mono-md">Inactivity Timeout</span>
+          <span class="font-mono text-mono-md text-deep-moss tabular-nums" data-design-text-token="mono-md">30:00</span>
+        </div>
+      </aside>
+
+      <main class="flex-1 flex flex-col pb-24">
+        <section class="bg-moss-olive text-on-moss-olive border-b border-light-outline-variant py-gutter-xl px-page-margin">
+          <div class="max-w-[1040px] flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              
+              <h1 class="font-display text-display-lg uppercase text-on-moss-olive" data-design-text-token="display-lg">Dashboard</h1>
+            </div>
+            
+          </div>
+        </section>
+
+        <section class="flex-1 bg-limestone py-gutter-xl px-page-margin">
+          <div class="max-w-[1040px] flex flex-col gap-gutter-lg">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <h2 class="font-headline text-headline-lg uppercase text-on-limestone" data-design-text-token="headline-lg">Priority Queues &amp; Alerts</h2>
+              
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+              <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md" data-destination="09">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    
+                    <span class="px-2 py-0.5 rounded-full bg-light-error-container text-light-on-error-container font-mono text-[10px] uppercase">Due / Overdue</span>
+                  </div>
+                  <div class="font-display text-display-lg text-light-error tabular-nums" data-design-text-token="display-lg"></div>
+                  <h3 class="font-title text-title-md text-on-limestone" data-design-text-token="title-md">Due Assets</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm"></p>
+                </div>
+                <button type="button" class="w-full py-2 px-3 bg-deep-moss text-on-deep-moss hover:bg-moss-olive rounded font-label text-label-sm" data-design-text-token="label-sm">View Asset Register</button>
+              </article>
+
+              <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md" data-destination="09">
+                <div class="flex flex-col gap-gutter-sm">
+                  
+                  <div class="font-display text-display-lg text-on-limestone tabular-nums" data-design-text-token="display-lg"></div>
+                  <h3 class="font-title text-title-md text-on-limestone" data-design-text-token="title-md">Open Work Orders</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm"></p>
+                </div>
+                <button type="button" class="w-full py-2 px-3 bg-deep-moss text-on-deep-moss hover:bg-moss-olive rounded font-label text-label-sm" data-design-text-token="label-sm">Close Work Orders</button>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

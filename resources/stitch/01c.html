@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>· Enter Code</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-limestone text-on-limestone font-body antialiased selection:bg-sprout-tint selection:text-on-sprout-tint">
+  <div class="min-h-[1024px] flex flex-col bg-limestone text-on-limestone" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="bg-moss-olive text-on-moss-olive border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 bg-sprout-tint text-on-sprout-tint rounded flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">eco</span>
+          </span>
+          <span class="font-headline text-headline-md tracking-tight text-on-moss-olive" data-design-text-token="headline-md">AgriSphere AIES</span>
+        </div>
+        
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col items-center justify-center px-page-margin py-section">
+      <div class="w-full max-w-[480px] flex flex-col gap-gutter-lg">
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-xl flex flex-col gap-gutter-lg" aria-labelledby="enterCodeHeading">
+          <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+            
+            <h1 id="enterCodeHeading" class="font-display text-display-lg uppercase text-on-limestone" data-design-text-token="display-lg">
+              Enter Code
+            </h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Enter the 6-digit verification code sent to your registered email.
+            </p>
+          </div>
+
+          <div id="codeBanner" hidden="" role="status" class="p-gutter-md border rounded flex items-start gap-gutter-sm">
+            <span id="codeBannerIcon" class="material-symbols-outlined text-[18px] mt-0.5">info</span>
+            <span id="codeBannerText" class="font-body text-body-sm" data-design-text-token="body-sm"></span>
+          </div>
+
+          <form id="codeForm" novalidate="" class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                6-digit code <span class="text-light-error" aria-hidden="true">*</span>
+              </span>
+              <div class="grid grid-cols-6 gap-gutter-sm" role="group" aria-label="6-digit verification code">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+                <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6" class="otp-box w-full h-12 text-center bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-title-lg text-on-limestone focus:border-deep-moss focus:ring-0">
+              </div>
+              <span id="codeError" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Enter all 6 digits of your verification code.</span>
+            </div>
+
+            <button type="submit" id="verifyCodeBtn" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 bg-deep-moss text-on-deep-moss hover:bg-moss-olive disabled:opacity-60 rounded font-label text-label-lg transition-colors duration-[120ms] ease-out">
+              <span class="material-symbols-outlined text-[18px]">verified</span>
+              <span id="verifyCodeLabel" data-design-text-token="label-lg">Verify Code</span>
+            </button>
+          </form>
+
+          <div class="pt-gutter-md border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+            <button type="button" id="resendCodeBtn" class="font-label text-label-lg text-deep-moss hover:underline transition-colors duration-[120ms] ease-out" data-design-text-token="label-lg">
+              Resend code
+            </button>
+            <a href="#" id="backHelpLink" class="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant hover:text-deep-moss hover:underline" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+              <span>Back to Password Help</span>
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    
+  </div>
+
+  
+
+
+</body></html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>· AIES Account Registration</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-limestone text-on-limestone font-body antialiased selection:bg-sprout-tint selection:text-on-sprout-tint">
+  <div class="min-h-[1024px] flex flex-col bg-limestone text-on-limestone" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Editorial Band (matches SCR-01 shell) -->
+    <header class="bg-moss-olive text-on-moss-olive border-b border-light-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 bg-sprout-tint text-on-sprout-tint rounded flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">eco</span>
+          </span>
+          <span class="font-headline text-headline-md tracking-tight text-on-moss-olive" data-design-text-token="headline-md">AgriSphere AIES</span>
+        </div>
+        
+      </div>
+    </header>
+
+    <!-- Main Centered Registration Stage -->
+    <main class="flex-1 flex flex-col items-center justify-center px-page-margin py-section">
+      <div class="w-full max-w-[680px] flex flex-col gap-gutter-lg">
+
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-xl flex flex-col gap-gutter-lg" aria-labelledby="regHeading">
+          <div class="flex flex-col gap-gutter-xs border-b border-light-outline-variant pb-gutter-md">
+            
+            <h1 id="regHeading" class="font-display text-display-lg uppercase text-on-limestone" data-design-text-token="display-lg">
+              Request an Account
+            </h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">An administrator will verify your employee ID and approve your role before you can sign in.</p>
+          </div>
+
+          <!-- Status Banner -->
+          <div id="regBanner" hidden="" role="alert" class="p-gutter-md border rounded flex items-start gap-gutter-sm">
+            <span id="regBannerIcon" class="material-symbols-outlined text-[18px] mt-0.5">info</span>
+            <span id="regBannerText" class="font-body text-body-sm" data-design-text-token="body-sm"></span>
+          </div>
+
+          <!-- Registration Form -->
+          <form id="regForm" novalidate="" class="flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <!-- Full Name -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="fullName" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Full name <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <input id="fullName" name="fullName" type="text" autocomplete="name" placeholder="Enter your full name" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                <span id="errFullName" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Full name is required.</span>
+              </div>
+
+              <!-- Employee ID -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="employeeId" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Employee ID <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <input id="employeeId" name="employeeId" type="text" placeholder="e.g. EMP-001" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-mono-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                <span id="errEmployeeId" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Enter a unique Employee ID.</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <!-- Gmail -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="workEmail" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Gmail <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <input id="workEmail" name="workEmail" type="email" autocomplete="email" placeholder="username@gmail.com" pattern="^[^@\s]+@gmail\.com$" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                <span id="errWorkEmail" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Enter a valid, unique username@gmail.com address.</span>
+              </div>
+
+              <!-- Username -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="username" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Username <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <input id="username" name="username" type="text" autocomplete="username" placeholder="4–30 chars, no spaces or @" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-mono text-mono-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                <span id="errUsername" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">4–30 characters, no spaces or @.</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <!-- Password -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="password" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Password <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <div class="relative">
+                  <input id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 15 characters" class="w-full pl-3 pr-11 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                  <button type="button" data-toggle="password" aria-label="Show password" class="pwd-toggle absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-light-on-surface-variant hover:text-deep-moss transition-colors duration-[120ms] ease-out">
+                    <span class="material-symbols-outlined text-[18px]">visibility</span>
+                  </button>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">At least 15 characters. A passphrase with spaces is allowed. Common passwords are not accepted.</span>
+                <span id="errPassword" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">At least 15 characters. A passphrase with spaces is allowed. Common passwords are not accepted.</span>
+              </div>
+
+              <!-- Confirm Password -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="confirmPassword" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Confirm password <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <div class="relative">
+                  <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password" class="w-full pl-3 pr-11 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone placeholder:text-light-on-surface-variant focus:border-deep-moss focus:ring-0">
+                  <button type="button" data-toggle="confirmPassword" aria-label="Show confirm password" class="pwd-toggle absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-light-on-surface-variant hover:text-deep-moss transition-colors duration-[120ms] ease-out">
+                    <span class="material-symbols-outlined text-[18px]">visibility</span>
+                  </button>
+                </div>
+                <span id="errConfirmPassword" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Passwords must match.</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <!-- Requested Role (System Administrator and Authorized Management excluded per spec) -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="requestedRole" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Requested role <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <select id="requestedRole" name="requestedRole" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone focus:border-deep-moss focus:ring-0"></select>
+                <span id="errRole" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Select a requested role.</span>
+              </div>
+
+              <!-- Branch or Location -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="branch" class="font-label text-label-lg text-on-limestone" data-design-text-token="label-lg">
+                  Branch or location <span class="text-light-error" aria-hidden="true">*</span>
+                </label>
+                <select id="branch" name="branch" class="w-full px-3 py-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-body text-body-md text-on-limestone focus:border-deep-moss focus:ring-0"></select>
+                <span id="errBranch" hidden="" class="font-body text-body-sm text-light-error" data-design-text-token="body-sm">Select your branch or location.</span>
+              </div>
+            </div>
+
+            <div class="pt-gutter-sm flex flex-col sm:flex-row items-center justify-between gap-gutter-md border-t border-light-outline-variant">
+              <a href="#" id="backToLoginLink" class="inline-flex items-center gap-1.5 font-label text-label-lg text-deep-moss hover:underline transition-colors duration-[120ms] ease-out" data-design-text-token="label-lg">
+                <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                <span>Back to Login</span>
+              </a>
+
+              <button type="submit" id="submitRegBtn" class="w-full sm:w-auto inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-2.5 bg-deep-moss text-on-deep-moss hover:bg-moss-olive disabled:opacity-60 rounded font-label text-label-lg transition-colors duration-[120ms] ease-out">
+                <span class="material-symbols-outlined text-[18px]">person_add</span>
+                <span id="submitRegLabel" data-design-text-token="label-lg">Submit Request</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Editorial Footer -->
+    
+
+  </div>
+
+  
+
+
+</body></html>

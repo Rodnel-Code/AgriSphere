@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>· Repair &amp; Warranty</title>
+
+
+
+
+
+
+  <style>
+    .material-symbols-outlined,
+    .material-symbols-rounded,
+    .material-symbols-sharp,
+    .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body
+  class="bg-limestone text-on-limestone font-body antialiased selection:bg-sprout-tint selection:text-on-sprout-tint">
+  <div class="min-h-[1024px] flex flex-col bg-limestone text-on-limestone"
+    data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="sticky top-0 z-30 bg-limestone border-b border-light-outline-variant">
+      <div class="px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-md">
+          <span class="w-7 h-7 bg-moss-olive text-on-moss-olive rounded flex items-center justify-center"><span
+              class="material-symbols-outlined text-[18px]">eco</span></span>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span class="font-headline text-headline-md tracking-tight text-deep-moss"
+              data-design-text-token="headline-md">AgriSphere AIES</span>
+
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-md"></div>
+      </div>
+    </header>
+
+    <div class="flex-1 flex flex-col md:flex-row">
+      <aside
+        class="w-full md:w-64 shrink-0 bg-light-surface-container-low border-b md:border-b-0 md:border-r border-light-outline-variant flex flex-col justify-between">
+        <div class="p-gutter-md flex flex-col gap-gutter-sm">
+          <span class="px-gutter-sm font-mono text-mono-md uppercase text-light-on-surface-variant"
+            data-design-text-token="mono-md">AIES Modules</span>
+          <nav class="flex flex-col gap-1">
+            <a href="#"
+              class="flex items-center gap-gutter-sm px-gutter-md py-2 text-on-limestone hover:bg-light-surface-container-lowest rounded font-label text-label-lg"><span
+                class="material-symbols-outlined text-[18px]">dashboard</span><span
+                data-design-text-token="label-lg">Dashboard</span></a>
+            <a href="#"
+              class="flex items-center gap-gutter-sm px-gutter-md py-2 text-on-limestone hover:bg-light-surface-container-lowest rounded font-label text-label-lg"><span
+                class="material-symbols-outlined text-[18px]">inventory_2</span><span
+                data-design-text-token="label-lg">Order &amp; Inventory (View)</span></a>
+            <a href="#"
+              class="flex items-center gap-gutter-sm px-gutter-md py-2 bg-deep-moss text-on-deep-moss rounded font-label text-label-lg"><span
+                class="material-symbols-outlined text-[18px]">build</span><span data-design-text-token="label-lg">Repair
+                &amp; Warranty</span></a>
+            <a href="#"
+              class="flex items-center gap-gutter-sm px-gutter-md py-2 text-on-limestone hover:bg-light-surface-container-lowest rounded font-label text-label-lg"><span
+                class="material-symbols-outlined text-[18px]">engineering</span><span
+                data-design-text-token="label-lg">Tech Scheduling</span></a>
+            <a href="#"
+              class="flex items-center gap-gutter-sm px-gutter-md py-2 text-on-limestone hover:bg-light-surface-container-lowest rounded font-label text-label-lg"><span
+                class="material-symbols-outlined text-[18px]">agriculture</span><span
+                data-design-text-token="label-lg">Asset Maintenance</span></a>
+          </nav>
+        </div>
+        <div class="p-gutter-md border-t border-light-outline-variant flex items-center justify-between">
+          <span class="font-mono text-mono-md uppercase text-light-on-surface-variant"
+            data-design-text-token="mono-md">Session</span>
+          <span class="font-mono text-mono-md text-deep-moss tabular-nums" data-design-text-token="mono-md">30:00</span>
+        </div>
+      </aside>
+
+      <main class="flex-1 flex flex-col pb-24">
+        <section
+          class="bg-moss-olive text-on-moss-olive border-b border-light-outline-variant py-gutter-lg px-page-margin">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 class="font-display text-display-lg uppercase text-on-moss-olive" data-design-text-token="display-lg">
+                Repair &amp; Warranty</h1>
+            </div>
+            <button type="button" id="openNewTicketBtn"
+              class="inline-flex items-center gap-2 py-2 px-4 bg-deep-moss text-on-deep-moss hover:bg-limestone hover:text-deep-moss border border-sprout-tint/40 rounded font-label text-label-lg transition-colors">
+              <span class="material-symbols-outlined text-[18px]">add</span>
+              <span>New Ticket</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="flex-1 bg-limestone py-gutter-xl px-page-margin">
+          <div class="flex flex-col gap-gutter-lg">
+            <!-- Top KPI Summary Row -->
+            <div id="repairKpiRow" class="repair-kpi-grid">
+              <div class="repair-kpi-card">
+                <span class="repair-kpi-label">Unresolved Repairs</span>
+                <span id="kpiUnresolved" class="repair-kpi-value">0</span>
+              </div>
+              <div class="repair-kpi-card">
+                <span class="repair-kpi-label">Awaiting Parts</span>
+                <span id="kpiAwaitingParts" class="repair-kpi-value">0</span>
+              </div>
+              <div class="repair-kpi-card">
+                <span class="repair-kpi-label">Conflicts Prevented</span>
+                <span id="kpiConflicts" class="repair-kpi-value">0</span>
+              </div>
+              <div class="repair-kpi-card">
+                <span class="repair-kpi-label">Overdue Alerts</span>
+                <span id="kpiOverdue" class="repair-kpi-value repair-kpi-danger">0</span>
+              </div>
+            </div>
+
+            <!-- Search & Filters Toolbar -->
+            <div id="repairToolbar" class="repair-toolbar">
+              <input id="ticketSearchInput" type="search" placeholder="Search ticket ID, customer, serial, equipment, tech…"
+                class="repair-search-input">
+              <select id="ticketBranchFilter" class="repair-filter-select"></select>
+              <select id="ticketStatusFilter" class="repair-filter-select"></select>
+            </div>
+
+            <!-- Full-Width Ticket Queue -->
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-sm repair-table-wrap">
+              <table class="w-full text-left border-collapse repair-table">
+                <thead>
+                  <tr class="border-b border-light-outline-variant bg-light-surface-container-low">
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant"
+                      data-design-text-token="mono-md">Ticket &amp; Branch</th>
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant"
+                      data-design-text-token="mono-md">Unit &amp; Issue</th>
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant"
+                      data-design-text-token="mono-md">Warranty &amp; Service</th>
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant"
+                      data-design-text-token="mono-md">Assigned Tech</th>
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant"
+                      data-design-text-token="mono-md">Status</th>
+                    <th class="py-3 px-4 font-mono text-mono-md uppercase text-light-on-surface-variant text-right"
+                      data-design-text-token="mono-md">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant"></tbody>
+              </table>
+            </div>
+
+            <!-- Pagination -->
+            <div id="repairPagination" class="repair-pagination">
+              <span id="repairPageInfo" class="font-mono text-mono-md text-light-on-surface-variant"></span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="repairPrevBtn" class="action">Previous</button>
+                <span id="repairPageNum" class="font-mono text-mono-md text-on-limestone"></span>
+                <button type="button" id="repairNextBtn" class="action">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Ticket Intake Side Panel -->
+    <div id="ticketDrawerBackdrop" hidden="" class="repair-drawer-backdrop"></div>
+    <aside id="ticketDrawer" hidden="" class="repair-drawer" aria-label="New Ticket Intake">
+      <div class="repair-drawer-header">
+        <h2 class="font-headline text-headline-md uppercase text-on-limestone" data-design-text-token="headline-md">
+          Ticket Intake</h2>
+        <button type="button" id="closeNewTicketBtn" aria-label="Close Ticket Intake" class="repair-drawer-close">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <form id="repairIntakeForm" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label class="font-label text-label-sm text-on-limestone" data-design-text-token="label-sm">Customer *</label>
+          <input type="text" class="px-3 py-2 border border-light-outline-variant rounded font-body text-body-sm">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="intakeBranch" class="font-label text-label-sm text-on-limestone"
+              data-design-text-token="label-sm">Branch Location *</label>
+            <select id="intakeBranch"
+              class="px-3 py-2 border border-light-outline-variant rounded font-body text-body-sm bg-light-surface-container-lowest"></select>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="intakeServiceType" class="font-label text-label-sm text-on-limestone"
+              data-design-text-token="label-sm">Service Type *</label>
+            <select id="intakeServiceType"
+              class="px-3 py-2 border border-light-outline-variant rounded font-body text-body-sm bg-light-surface-container-lowest">
+              <option value="Warranty Repair">Warranty Repair</option>
+              <option value="Out-of-Warranty Repair">Out-of-Warranty Repair</option>
+              <option value="Preventive Maintenance">Preventive Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label class="font-label text-label-sm text-on-limestone" data-design-text-token="label-sm">Serial Number *</label>
+          <input type="text" class="px-3 py-2 border border-light-outline-variant rounded font-mono text-mono-md">
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label class="font-label text-label-sm text-on-limestone" data-design-text-token="label-sm">Linked Sales Record</label>
+          <input id="linkedSale" type="text" placeholder="Leave blank to test unverified warning"
+            class="px-3 py-2 border border-light-outline-variant rounded font-mono text-mono-md">
+          <span id="unverifiedWarn" hidden="" class="font-body text-body-sm text-warning"
+            data-design-text-token="body-sm">Warning: Missing sales record. Unit treated as unverified until manager decides.</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label class="font-label text-label-sm text-on-limestone" data-design-text-token="label-sm">Problem Details *</label>
+          <textarea rows="3" class="px-3 py-2 border border-light-outline-variant rounded font-body text-body-sm"></textarea>
+        </div>
+        <label class="flex items-center gap-2 font-label text-label-sm text-on-limestone cursor-pointer">
+          <input id="intakeUrgent" type="checkbox" class="rounded border-light-outline-variant">
+          <span>Peak Planting Season Urgent</span>
+        </label>
+        <div class="p-gutter-sm bg-light-surface-container-low border border-light-outline-variant rounded flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-md uppercase text-light-on-surface-variant"
+              data-design-text-token="mono-md">Equipment Model</span>
+            <span id="equipmentModelBadge"
+              class="px-2 py-0.5 rounded bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-md text-on-limestone">—</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-md uppercase text-light-on-surface-variant"
+              data-design-text-token="mono-md">Warranty Result</span>
+            <span id="warrantyResultBadge"
+              class="px-2 py-0.5 rounded-full bg-sprout-tint text-on-sprout-tint font-mono text-mono-md uppercase">UNVERIFIED</span>
+          </div>
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 px-3 bg-deep-moss text-on-deep-moss hover:bg-moss-olive rounded font-label text-label-lg"
+          data-design-text-token="label-lg">Submit Intake</button>
+      </form>
+    </aside>
+
+    <div id="scr05Toast" hidden=""
+      class="fixed bottom-6 right-6 z-40 px-gutter-md py-gutter-sm bg-deep-moss text-on-deep-moss border border-sprout-tint/40 rounded font-label text-label-lg flex items-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-[18px] text-sprout-tint">check_circle</span>
+      <span id="scr05ToastText" data-design-text-token="label-lg"></span>
+    </div>
+  </div>
+
+
+
+
+</body>
+
+</html>
